@@ -34,10 +34,10 @@ export default function DownloadPage() {
 
         <h1 className="waitlist-headline" style={{ marginBottom: 20 }}>
           <em>Coming soon</em>
-          Multi-chain APK.
+          Seeker APK.
         </h1>
         <p className="waitlist-lede" style={{ marginBottom: 32 }}>
-          The TapPay Android APK is coming soon. Get ready for instant NFC tap-to-pay transactions across Monad, Stellar, Solana, Base and more.
+          The Seeker APK is coming soon. Tap two Android phones to pay on Solana, with the amount priced by CoinGecko.
         </p>
 
         <div className="download-split-bar">
@@ -45,7 +45,7 @@ export default function DownloadPage() {
             <Smartphone size={20} />
             <div>
               <div className="download-split-label">Android APK</div>
-              <div className="download-split-value">Multi-chain APK — coming soon</div>
+              <div className="download-split-value">Seeker APK — coming soon</div>
             </div>
           </div>
           <div className="download-split-divider" aria-hidden />

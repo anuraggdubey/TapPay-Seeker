@@ -40,7 +40,7 @@ const COLUMNS: { title: string; links: { label: string; to?: string; href?: stri
     links: [
       { label: 'Documentation', to: '/docs' },
       { label: 'GitHub', href: GITHUB },
-      { label: 'Monad docs', href: 'https://docs.monad.xyz' },
+      { label: 'Solana Mobile', href: 'https://docs.solanamobile.com' },
       { label: 'Requirements', to: '/#prerequisites' },
     ],
   },
@@ -91,7 +91,7 @@ export const Footer: React.FC = () => {
               <span>TapPay</span>
             </Link>
             <p className="footer-brand-copy">
-              Tap-to-pay across Monad, Stellar, Solana and Base.
+              Native Android tap-to-pay on Solana for Seeker.
             </p>
             <div className="footer-socials">
               <a href={GITHUB} target="_blank" rel="noopener noreferrer" aria-label="GitHub" className="footer-social">

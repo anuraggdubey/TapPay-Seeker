@@ -78,7 +78,7 @@ export function TapPayMockHome({
             <div className="tp-mock-card-user">{username}</div>
           </div>
           <div className="tp-mock-card-actions">
-            <span>MULTI-CHAIN</span>
+            <span>SOLANA</span>
             <span>Copy</span>
             <span>NFC PAY</span>
           </div>
@@ -131,11 +131,11 @@ export function TapPayMockHome({
           <div className="tp-mock-tx-item">
             <div className="tp-mock-tx-avatar">8</div>
             <div className="tp-mock-tx-meta">
-              <div className="tp-mock-tx-line1">Sent to 0x804b2B…d474</div>
+              <div className="tp-mock-tx-line1">Sent to 5hNt…p9wE</div>
               <div className="tp-mock-tx-line2">Today at 10:26 pm</div>
               <span className="tp-mock-tx-badge">Paid with Tap</span>
             </div>
-            <div className="tp-mock-tx-amt">- 3 MON</div>
+            <div className="tp-mock-tx-amt">- 3 SOL</div>
           </div>
         </div>
       )}
@@ -181,14 +181,14 @@ export function TapPayMockPay({
         )}
         <div className="tp-mock-pay-account">
           <div className="tp-mock-pay-addr">{addressShort}</div>
-          <div className="tp-mock-pay-bal">{availableBalance} MON available</div>
+          <div className="tp-mock-pay-bal">{availableBalance} SOL available</div>
         </div>
       </div>
 
       <div className="tp-mock-pay-amount">
         <div className="tp-mock-pay-amount-val">{display}</div>
         <div className="tp-mock-pay-amount-meta">
-          <span className="tp-mock-pay-mon">MON</span>
+          <span className="tp-mock-pay-mon">SOL</span>
           <span className="tp-mock-pay-gas">Gas ~{gas.toFixed(4)}</span>
         </div>
       </div>
@@ -274,7 +274,7 @@ export function TapPayMockSuccess({ amount, signed, headline, subline, rows }: T
         <Check size={28} strokeWidth={3} />
       </div>
       <div className="tp-mock-pay-amount-val" style={{ fontSize: 28 }}>
-        {signed}{amount} MON
+        {signed}{amount} SOL
       </div>
       <div className="tp-mock-nfc-title" style={{ marginTop: 8 }}>{headline}</div>
       <div className="tp-mock-nfc-sub">{subline}</div>
@@ -315,8 +315,8 @@ export function TapPayMockHistory({
   compact?: boolean;
 }) {
   const rows = [
-    { to: '0x804b2B…d474', time: 'Today at 10:26 pm', amt: '-3 MON' },
-    { to: '0x9a2c1F…a891', time: 'Today at 9:14 pm', amt: '-0.5 MON' },
+    { to: '5hNt…p9wE', time: 'Today at 10:26 pm', amt: '-3 SOL' },
+    { to: '2mKs…v6yA', time: 'Today at 9:14 pm', amt: '-0.5 SOL' },
   ];
 
   return (
@@ -326,12 +326,12 @@ export function TapPayMockHistory({
           <div className="tp-mock-avatar">A</div>
           <div>
             <div className="tp-mock-history-handle">@anurag</div>
-            <div className="tp-mock-history-addr">0x1a70…1A4E</div>
+            <div className="tp-mock-history-addr">7xKX…gAsU</div>
           </div>
         </div>
-        <div className="tp-mock-history-monad">
+        <div className="tp-mock-history-net">
           <span className="tp-mock-nfc-dot" />
-          Multi-Chain
+          Solana
         </div>
       </div>
 
@@ -399,7 +399,7 @@ export function TapPayMockSettings({ compact }: { compact?: boolean }) {
         <div className="tp-mock-settings-wallet-row">
           <div>
             <div className="tp-mock-card-label">Wallet address</div>
-            <div className="tp-mock-settings-wallet-addr">0x1a70dd…6d1A4E</div>
+            <div className="tp-mock-settings-wallet-addr">7xKX…gAsU</div>
           </div>
           <span className="tp-mock-copy-pill">Copy</span>
         </div>
@@ -408,8 +408,8 @@ export function TapPayMockSettings({ compact }: { compact?: boolean }) {
       <div className="tp-mock-network-card">
         <span className="tp-mock-nfc-dot" />
         <div style={{ flex: 1 }}>
-          <div className="tp-mock-network-name">Multi-Chain</div>
-          <div className="tp-mock-network-sub">Monad · Stellar · Solana · Base</div>
+          <div className="tp-mock-network-name">Solana</div>
+          <div className="tp-mock-network-sub">Solana · Seeker</div>
         </div>
         <span className="tp-mock-active-pill">Active</span>
       </div>
@@ -425,7 +425,7 @@ export function TapPayMockSettings({ compact }: { compact?: boolean }) {
         <div className="tp-mock-settings-row">
           <CreditCard size={15} color="#007aff" />
           <span>Wallet Address</span>
-          <em>0x1a70…1A4E</em>
+          <em>7xKX…gAsU</em>
           <ChevronRight size={14} />
         </div>
         <div className="tp-mock-settings-row">
@@ -466,7 +466,7 @@ export function TapPayMockTxDetail({ compact }: { compact?: boolean }) {
         <div className="tp-mock-history-row-icon">
           <ArrowUpRight size={16} />
         </div>
-        <div className="tp-mock-tx-detail-amt">-12.5 MON</div>
+        <div className="tp-mock-tx-detail-amt">-12.5 SOL</div>
         <div className="tp-mock-tx-detail-sub">Paid @misbah · NFC Tap</div>
         <span className="tp-mock-confirmed-pill">Confirmed on-chain</span>
       </div>
@@ -474,7 +474,7 @@ export function TapPayMockTxDetail({ compact }: { compact?: boolean }) {
         <div><span>To</span><strong>@misbah</strong></div>
         <div><span>Type</span><strong>NFC Tap-to-Pay</strong></div>
         <div><span>Finality</span><strong>~0.8s</strong></div>
-        <div><span>Tx</span><strong>0x5B17…6838</strong></div>
+        <div><span>Tx</span><strong>3nF2…9kPq</strong></div>
       </div>
     </div>
   );

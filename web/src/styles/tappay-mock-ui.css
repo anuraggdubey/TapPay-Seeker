@@ -752,7 +752,7 @@
   font-family: ui-monospace, monospace;
 }
 
-.tp-mock-history-monad {
+.tp-mock-history-net {
   display: flex;
   align-items: center;
   gap: 5px;

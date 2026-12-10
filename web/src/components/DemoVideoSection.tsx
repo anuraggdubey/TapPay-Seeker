@@ -6,7 +6,7 @@ const DEMO_SRC = '/videos/tappay-demo.mp4';
 const POSTER = '/screenshots/home.jpg';
 
 const MARQUEE =
-  'NFC TAP · MULTI-CHAIN · MONAD · STELLAR · SOLANA · BASE · FAST FINALITY · NON-CUSTODIAL · @USERNAME PAY · ';
+  'NFC TAP · SOLANA · SEEKER · COINGECKO PRICES · USDC · FAST FINALITY · NON-CUSTODIAL · @USERNAME PAY · ';
 
 const STEPS = [
   { n: '01', title: 'Tap', body: 'Hold two Android phones together — backs aligned.' },
@@ -27,10 +27,10 @@ export const DemoVideoSection: React.FC = () => {
           <h2 id="watch-demo-title" className="demo-cinema-title">
             One tap.
             <br />
-            <em>One tap.</em> Every chain.
+            <em>One tap.</em> On Seeker.
           </h2>
           <p className="demo-cinema-sub">
-            Real NFC, real devices — phone-to-phone signing and mainnet settlement in a single take.
+            Real NFC, real phones — tap to pay on Solana, with prices from CoinGecko.
           </p>
         </header>
 
@@ -59,7 +59,7 @@ export const DemoVideoSection: React.FC = () => {
                         playsInline
                         preload="metadata"
                         poster={POSTER}
-                        aria-label="TapPay demo: multi-chain NFC tap payment"
+                        aria-label="TapPay demo: Solana NFC tap payment on Seeker"
                       >
                         <source src={DEMO_SRC} type="video/mp4" />
                       </video>

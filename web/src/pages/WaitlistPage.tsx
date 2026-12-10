@@ -10,7 +10,7 @@ import '../styles/waitlist.css';
 const MARQUEE_ITEMS = [
   'EARLY ACCESS',
   'NFC TAP PAY',
-  'MULTI-CHAIN',
+  'SOLANA',
   'ANDROID BUILD',
   'NO APK YET',
   'JOIN THE QUEUE',

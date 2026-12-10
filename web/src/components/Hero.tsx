@@ -213,7 +213,7 @@ export const Hero: React.FC = () => {
                 <span className="sim-status-time">9:41</span>
                 <div className="sim-status-chip">
                   <span className="sim-chip-dot" />
-                  <span>Multi-Chain</span>
+                  <span>Solana</span>
                 </div>
                 <div className="sim-status-icons">
                   <Wifi size={12} />
@@ -231,7 +231,7 @@ export const Hero: React.FC = () => {
                     typedAmount={typedAmount}
                     activeKey={null}
                     availableBalance={balance.toFixed(4)}
-                    addressShort="0x1a70…1A4E"
+                    addressShort="7xKX…gAsU"
                     primaryLabel="Ready to Tap"
                     primaryTapped={simulatedTapActive}
                   />
@@ -239,9 +239,9 @@ export const Hero: React.FC = () => {
                 {currentStep === 'nfc_search' && (
                   <TapPayMockNfcSession
                     title="Hold phones together"
-                    subtitle="Sending 12.5 MON"
+                    subtitle="Sending 12.5 SOL"
                     peerName="@misbah (Receiver)"
-                    peerAddr="0x8F21…4E29"
+                    peerAddr="4fYh…k2pL"
                     peerLetter="M"
                     statusLine="NFC session active…"
                   />
@@ -253,7 +253,7 @@ export const Hero: React.FC = () => {
                     headline="Payment confirmed"
                     subline="Sent to @misbah"
                     rows={[
-                      { label: 'Balance', value: `${balance.toFixed(3)} MON` },
+                      { label: 'Balance', value: `${balance.toFixed(3)} SOL` },
                       { label: 'Finality', value: '~0.8s' },
                       { label: 'Chain', value: '143 ✓' },
                     ]}

@@ -1,379 +1,129 @@
-<p align="center">
-  <img src="docs/screenshots/social/logo.png" alt="TapPay" width="120" />
-</p>
+# TapPay Seeker
 
-<h1 align="center">TapPay</h1>
+Native Android tap-to-pay for [Seeker](https://docs.solanamobile.com). Two phones touch, a Solana wallet signs, and the merchant is paid in USDC. CoinGecko prices the charge in local currency, starting with INR.
 
-<p align="center">
-  <strong>The contactless wallet for multi-chain payments.<br/>Tap two phones, or send to an <code>@username</code>. Settled on-chain in about a second.</strong>
-</p>
+This repo builds on an earlier EVM version of TapPay. New work since 1 Dec 2026 is the Seeker product: Solana settlement, CoinGecko prices, and a native Android wallet flow. The phone source in this repo is still that earlier wallet. The port is specified in the docs below and is the remaining code work.
 
-<p align="center">
-  <a href="https://x.com/tapxpay">
-    <img src="https://img.shields.io/badge/Multi--Chain-Monad_%C2%B7_Ethereum_%C2%B7_Base_%C2%B7_Solana_%C2%B7_Stellar_%C2%B7_NEAR-0A84FF?style=for-the-badge" alt="Multi-chain" />
-  </a>
-  <img src="https://img.shields.io/badge/Android-Beta_Coming_Soon-F59E0B?style=for-the-badge&logo=android&logoColor=white" alt="Android beta coming soon" />
-  <a href="https://x.com/tapxpay">
-    <img src="https://img.shields.io/badge/Follow-@tapxpay-000000?style=for-the-badge&logo=x&logoColor=white" alt="X @tapxpay" />
-  </a>
-</p>
+**Price data by [CoinGecko](https://www.coingecko.com/?utm_source=tappay-seeker&utm_medium=referral).** On-chain pool and token data, when shown, is **on-chain data provided by [GeckoTerminal](https://www.geckoterminal.com/)**. Follow the [attribution guide](https://brand.coingecko.com/resources/attribution-guide). Do not describe TapPay as a CoinGecko partner.
 
-<p align="center">
-  <img src="https://img.shields.io/badge/React_Native-0.87-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React Native" />
-  <img src="https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Solidity-^0.8-363636?style=flat-square&logo=solidity&logoColor=white" alt="Solidity" />
-  <img src="https://img.shields.io/badge/Hardhat-2.29-FFF100?style=flat-square&logo=hardhat&logoColor=black" alt="Hardhat" />
-  <img src="https://img.shields.io/badge/License-All%20Rights%20Reserved-red?style=flat-square" alt="All Rights Reserved" />
-</p>
+## What it is
 
----
+TapPay Seeker is a native Android app for the Solana Seeker phone. A merchant prices a payment in rupees. The customer taps, pays with SOL or whatever SPL token they hold, and the merchant receives USDC. NFC carries the request. A Solana Pay QR is the fallback when a second phone has no NFC.
 
-## Contents
+## Who it is for
 
-- [What is TapPay](#what-is-tappay)
-- [Features](#features)
-- [Supported networks](#supported-networks)
-- [How it works](#how-it-works)
-- [Security](#security)
-- [Architecture](#architecture)
-- [Contracts](#contracts)
-- [Tech stack](#tech-stack)
-- [Getting started](#getting-started)
-- [Project structure](#project-structure)
-- [Testing NFC](#testing-nfc)
-- [Roadmap](#roadmap)
-- [Documentation](#documentation)
-- [Team](#team)
-
----
-
-## What is TapPay
-
-TapPay is a non-custodial mobile wallet that makes on-chain payments as simple as a contactless card. Hold two phones together and the payment is sent and settled. Or type an `@username` instead of a 42-character address.
-
-It is built to be multi-chain from the start. One wallet, one `@username`, and a common payment flow across the networks people actually use. TapPay is live on **Monad** and **Ethereum**, and is expanding to **Base, Solana, Stellar and NEAR**.
-
-There is no custody, no account to create and no server holding your keys. Your wallet lives on your phone.
-
----
+A person in India paying another person, or a small merchant, without pasting a long account address. The merchant thinks in INR. The customer spends the token they already hold.
 
 ## Features
 
-| | |
-|:--|:--|
-| **Tap to Pay** | Hold two phones together. The receiver's address is read over NFC, the payment is signed on your device and settles on-chain. No typing, no copy-paste. |
-| **Username Pay** | Send to `@username`. Pick a token, enter an amount on the keypad, confirm. |
-| **Stablecoins first** | Send AUSD, USDC and USDT as easily as the native token. |
-| **Phone-secured keys** | Keys are stored in secure hardware and every payment needs your fingerprint, face or screen lock. |
-| **Recovery phrase** | A standard 12-word BIP-39 phrase backs up your wallet. It is shown once, only after phone authentication. |
-| **Clear receipts** | Every payment ends with a receipt: who, how much, which network, and an explorer link. |
-| **Sound and haptics** | A short chime and haptic confirm a completed payment. Both can be turned off in Settings. |
+- Tap to pay over NFC (Host Card Emulation), plus a Solana Pay QR.
+- `@username` instead of a raw address.
+- Merchant amount in INR (or another CoinGecko fiat). Customer sees the token amount.
+- Pay with SOL, USDC, or another SPL token. Merchant settlement is USDC.
+- CoinGecko price, plus a basic token check (mint authority, freeze authority, pool reserve) before an unknown token is accepted.
+- Wallet connect and sign through Mobile Wallet Adapter or Seeker Connect. Judges can use the Fake Wallet.
+- Non-custodial. TapPay does not hold keys.
 
----
+## How CoinGecko API is used
 
-## Supported networks
+The phone never holds the API key. A small backend the owner controls calls the Pro API (`https://pro-api.coingecko.com/api/v3`, header `x-cg-pro-api-key`) with the complimentary Analyst key. Demo (`https://api.coingecko.com/api/v3`, header `x-cg-demo-api-key`) is the fallback toggle.
 
-| Network | Status | Notes |
-|:--------|:-------|:------|
-| **Monad** | Live | Primary network. About 1 second finality. |
-| **Ethereum** | Live | EVM payments and stablecoins. |
-| **Base** | Coming soon | EVM L2, same contracts and flow. |
-| **Solana** | In development | Native program and SPL token support. |
-| **Stellar** | In development | Stellar assets and Soroban. |
-| **NEAR** | In development | Account-based `@username` mapping. |
+| Job | Endpoint |
+| --- | --- |
+| SOL and USDC in INR and USD | `GET /simple/price` |
+| Any Solana mint, USD | `GET /onchain/simple/networks/solana/token_price/{addresses}` |
+| INR for that mint | USD price times USDC/INR from `/simple/price` |
+| Token sanity check | `GET /onchain/networks/solana/tokens/{address}/info` and that token's pools |
+| Confirm INR is a supported fiat | `GET /simple/supported_vs_currencies` |
 
-Networks are added through a chain adapter layer, so the wallet, NFC flow and `@username` experience stay identical on every chain.
+Details, example requests, and plan limits: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 
----
+## How Solana is used
 
-## How it works
+The customer connects a Solana wallet and signs a transfer. USDC moves to the merchant. SOL pays the fee. Another SPL token is either transferred directly on devnet or swapped to USDC on mainnet (Jupiter), after CoinGecko says the pool is deep enough. A memo ties the NFC session to the transaction. `@username` still resolves off-chain, then the payee is a Solana address.
 
-### Tap to Pay
+## How Solana Mobile is used
 
-```
-Sender opens Send  ->  enters amount  ->  "Hold near reader"
-                                              |
-                  NFC tap  <------------------+
-                    |
-                    v
-   Receiver's address is read over NFC (Host Card Emulation)
-                    |
-                    v
-   Sender confirms, then signs on-device (secure hardware + phone auth)
-                    |
-                    v
-   Payment is broadcast and settles on-chain
-                    |
-                    v
-   Both phones show a Sent / Received receipt
-```
-
-### Username Pay
-
-```
-Pay  ->  search @username  ->  choose token  ->  enter amount  ->  confirm
-                                                                     |
-                                                                     v
-                                                 Signed on-device, settled on-chain, receipt shown
-```
-
----
-
-## Security
-
-- **Non-custodial.** TapPay never sees or stores your private key.
-- **Secure hardware.** The key is held in the Android Keystore and unlocked by your fingerprint, face or screen lock for each payment.
-- **Keys never leave the device.** On iOS the key and recovery phrase are stored in the Keychain as "this device only, passcode set": they are not included in iCloud or computer backups, are never restored onto another iPhone, and are deleted if the device passcode is removed. On a new phone, restore your wallet with the recovery phrase (or a linked passkey).
-- **One wallet per device.** Creating or restoring a wallet is refused while one exists.
-- **Recovery phrase protection.** The phrase is revealed only after phone authentication, cannot be copied, hides itself after 30 seconds and is cleared when the app goes to the background.
-- **Confirm before you pay.** The amount, recipient and fee are shown before anything is signed.
-- **Pass-through contracts.** The payment contracts forward funds atomically and hold nothing. They use replay protection, reentrancy guards and pausable ownership.
-
-Found a vulnerability? Please report it privately to the maintainers instead of opening a public issue.
-
----
-
-## Architecture
-
-```mermaid
-graph TB
-    subgraph "Device"
-        A["TapPay app (React Native)"]
-        K["Secure key storage\n(Android Keystore + phone auth)"]
-        N["NFC\n(Host Card Emulation + reader)"]
-        A --- K
-        A --- N
-    end
-
-    subgraph "Chain adapters"
-        E["EVM adapter\nMonad, Ethereum, Base"]
-        S["Solana adapter"]
-        X["Stellar adapter"]
-        R["NEAR adapter"]
-    end
-
-    subgraph "On-chain"
-        L["TapPayLedger\nNFC payments"]
-        M["MultiTokenLedger\nstablecoin payments"]
-        U["UsernameRegistry\n@username to address"]
-    end
-
-    D["Identity service\n@username lookup"]
-
-    A --> E
-    A -.-> S
-    A -.-> X
-    A -.-> R
-    A --> D
-    E --> L
-    E --> M
-    E --> U
-```
-
-Solid lines are live. Dotted lines are in development.
-
----
-
-## Contracts
-
-The EVM contracts are deployed on Monad (chain ID `143`).
-
-| Contract | Address | Explorer |
-|:---------|:--------|:---------|
-| **UsernameRegistry** | `0x458DD61Db411ec1feFC069B7B094a983E3a3E265` | [View ↗](https://monadscan.com/address/0x458DD61Db411ec1feFC069B7B094a983E3a3E265) |
-| **TapPayLedger** | `0x03907aE845E016f5F1605BAE4e6392C3491e03f1` | [View ↗](https://monadscan.com/address/0x03907aE845E016f5F1605BAE4e6392C3491e03f1) |
-| **MultiTokenLedger** | `0x15319f757FC0e600E681bC0bffD69541916F8860` | [View ↗](https://monadscan.com/address/0x15319f757FC0e600E681bC0bffD69541916F8860) |
-
-**Supported tokens (Monad)**
-
-| Token | Address |
-|:------|:--------|
-| AUSD | [`0x00000000eFE302BEAA2b3e6e1b18d08D69a9012a`](https://monadscan.com/address/0x00000000eFE302BEAA2b3e6e1b18d08D69a9012a) |
-| USDC | [`0x754704Bc059F8C67012fEd69BC8A327a5aafb603`](https://monadscan.com/address/0x754704Bc059F8C67012fEd69BC8A327a5aafb603) |
-| USDT | [`0xe7cd86e13AC4309349F30B3435a9d337750fC82D`](https://monadscan.com/address/0xe7cd86e13AC4309349F30B3435a9d337750fC82D) |
-
-<details>
-<summary><strong>TapPayLedger</strong> — NFC payment rail</summary>
-
-- `payWithLog(to, sessionIdHash)` forwards `msg.value` to the recipient atomically and emits `PaymentLogged`
-- Reentrancy guard and checks-effects-interactions
-- Session-based replay protection scoped to each payer
-- Pausable, `Ownable2Step`
-- Pass-through only, zero custody
-
-</details>
-
-<details>
-<summary><strong>MultiTokenLedger</strong> — token payment rail</summary>
-
-- Native token via `payWithLog`, ERC-20 via `payERC20WithLog`
-- Safe handling of USDT-style and fee-on-transfer tokens
-- `PaymentLogged` includes the token address
-
-</details>
-
-<details>
-<summary><strong>UsernameRegistry</strong> — identity mapping</summary>
-
-- Maps `@username` to a wallet address, with reverse lookup for receipts
-- Ownership is proven with a signed message
-
-</details>
-
----
+The Seeker build starts from `npx solana-mobile@latest create` (Expo or Kotlin template). Connect and sign use Mobile Wallet Adapter 2.0, with Seeker Connect on a certified device. The demo runs on any Android device or emulator with the Fake Wallet. SKR / Seeker Genesis Token and a dApp Store-ready APK are bonus, not required to submit.
 
 ## Tech stack
 
-| Layer | Technology |
-|:------|:-----------|
-| **Mobile** | React Native 0.87 (bare workflow), TypeScript |
-| **NFC** | `react-native-hce` (Host Card Emulation), `react-native-nfc-manager` |
-| **Wallet** | `ethers` v6, BIP-39 recovery phrase |
-| **Key security** | Android Keystore via `react-native-keychain`, phone biometrics / screen lock |
-| **UI** | iOS-style design system: grouped lists, glass surfaces, `react-native-svg` |
-| **Feedback** | `react-native-sound` for payment sounds, haptics |
-| **Smart contracts** | Solidity, Hardhat, OpenZeppelin |
-| **Identity** | Supabase (`@username` resolution) |
-| **CI** | GitHub Actions: lint, unit tests, contract tests, release build |
+| Layer | Today in this repo | Seeker target |
+| --- | --- | --- |
+| Phone | React Native 0.87 bare workflow, TypeScript, Android HCE in Kotlin/Java | Official Solana Mobile template (Expo/React Native or Kotlin) plus the existing NFC UI |
+| Wallet | On-device key, `ethers` v6 | Mobile Wallet Adapter or Seeker Connect |
+| Chain | Earlier EVM wallet, Solidity ledgers, Hardhat | `@solana/kit` or `@solana/web3.js`, `@solana/spl-token`, `@solana/pay` |
+| Prices | Hardcoded fiat table in the phone | CoinGecko via a backend proxy |
+| Identity | Supabase `@username` | Same service, Solana addresses |
+| Gateway | Rust (Axum) payment indexer | Same process, plus the CoinGecko proxy; Solana logs instead of EVM logs |
+| Site | Vite + React landing page in `web/` | Unchanged role: marketing site on Vercel |
 
----
+## Setup
 
-## Getting started
+The landing page and the phone app are separate.
 
-### Prerequisites
-
-- Node.js 22 or newer
-- JDK 17
-- Android SDK (API 34, Build-Tools 34)
-- Two physical Android phones with NFC (emulators cannot do Host Card Emulation)
+Landing page (Vercel project root `web/`):
 
 ```bash
-# macOS / Linux
-export JAVA_HOME=$(/usr/libexec/java_home -v 17)
-export ANDROID_HOME=$HOME/Android/Sdk
+cd web
+cp .env.example .env
+npm ci
+npm run build
 ```
 
-### Run the app
+Phone app (the tree that still needs the port in [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md)):
 
 ```bash
-git clone https://github.com/anuraggdubey/Tap-Pay.git
-cd Tap-Pay
-npm install
-
-# Supabase config is build-time only, never committed: set TAPPAY_SUPABASE_URL and
-# TAPPAY_SUPABASE_ANON_KEY in .env (or your shell). Release builds fail without them.
 cp .env.example .env
-
-# Terminal 1: Metro bundler (add -- --reset-cache after changing .env)
+npm ci
 npm start
-
-# Terminal 2: build and install
 npx react-native run-android
 ```
 
-### Test
+`.env.example` has placeholder names only. Never commit `.env` or an API key. The CoinGecko key belongs on the server, not in the APK and not in git.
 
-```bash
-npm test               # app unit tests
-npm run lint           # ESLint
-npm run check:secrets  # fails if a Supabase key or JWT is committed (also runs in CI)
-```
+## Screenshots
 
-### Contracts
+Add 2–4 captures before submission. Drop files in `docs/screenshots/` and link them here.
 
-```bash
-cp .env.example .env
-# set DEPLOYER_PRIVATE_KEY (funded with the native token for gas)
-npx hardhat test
-```
+1. Home, balance in INR, CoinGecko attribution visible.
+2. Confirm sheet: token, INR price, USDC the merchant receives.
+3. NFC tap or Solana Pay QR.
+4. Fake Wallet connect and sign on an Android emulator.
 
-Deploying to a live network is a maintainer task. See [CONTRIBUTING.md](./CONTRIBUTING.md).
+## What is new since 1 Dec 2026
 
----
+The hackathon window opened 1 Dec 2026, 00:00 UTC (1 Dec 2026, 05:30 IST). New in this repo since then:
 
-## Project structure
+- This project as the Seeker entry (a fresh copy, not a fork, no prior git history).
+- Product direction: native Android on Seeker, Solana settlement, CoinGecko prices, pay-with-any-token into USDC.
+- Landing-page copy for that product.
+- The port specification linked below.
 
-```
-TapPay/
-├── android/                     # Native Android + HCE service
-├── contracts/
-│   ├── TapPayLedger.sol         # NFC payment contract
-│   ├── UsernameRegistry.sol     # @username to address mapping
-│   └── AgoraBounty/
-│       └── MultiTokenLedger.sol # Token payment contract
-├── src/
-│   ├── config/                  # Networks, RPC, contract addresses
-│   ├── services/                # Wallet, NFC, payments, registry, tokens
-│   ├── screens/                 # Home, Send, Receive, History, Settings...
-│   ├── components/              # Glass surfaces, lists, NFC and receipt UI
-│   ├── theme/                   # Palettes and tokens
-│   └── navigation/              # Stack + floating tab bar
-├── web/                         # Marketing website
-├── supabase/                    # Identity service functions and migrations
-├── scripts/                     # Hardhat scripts
-├── test/                        # Contract tests
-└── docs/                        # Specs and guides
-```
+The Android payment code has not been switched to Solana yet. That is the work [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) lists, and it has to land before the deadline or the entry is only a landing page.
 
----
+## Docs
 
-## Testing NFC
+| Doc | What it is |
+| --- | --- |
+| [docs/hackathon.md](docs/hackathon.md) | Long Tail rules, dates in UTC and IST, all five tracks, why this entry is Seeker Mobile Apps, submission checklist |
+| [docs/IDEA.md](docs/IDEA.md) | The same tap-to-pay idea on Solana, mapped to the judging criteria |
+| [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) | File-by-file port, CoinGecko, Seeker APK, day-by-day through the deadline |
+| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | What the repo has now, what to add, remove, and change, API reference, risks, how to win |
+| [docs/TapPay-Technical-Spec.md](docs/TapPay-Technical-Spec.md) | NFC and product behaviour to keep |
+| [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md) | How the APK is signed |
+| [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | How to change the repo |
 
-NFC Host Card Emulation needs **two physical Android phones**.
+## Track
 
-| Step | Sender | Receiver |
-|:-----|:-------|:---------|
-| 1 | Open the app, enable NFC | Open the app, enable NFC |
-| 2 | Choose **Send > Tap to Pay**, enter an amount | Open **Receive** |
-| 3 | Hold the phones back to back (about 4 cm) | |
-| 4 | Confirm and sign | |
-| 5 | Sent receipt | Received receipt, balance updates in a second or two |
+[Long Tail: Seeker Mobile Apps with CoinGecko Data](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data). One project, one track. This one is the native Android app, so it is not also entered as a consumer web app.
 
----
-
-## Roadmap
-
-- [x] Tap to Pay and Username Pay on Monad
-- [x] Ethereum support
-- [x] Stablecoin payments (AUSD, USDC, USDT)
-- [x] Redesigned iOS-style interface with sound and haptics
-- [ ] Base
-- [ ] Solana
-- [ ] Stellar
-- [ ] NEAR
-- [ ] One `@username` across all supported chains
-- [ ] Public Android beta
-- [ ] iOS
-
----
-
-## Documentation
-
-| Document | Description |
-|:---------|:------------|
-| [`TapPay-Technical-Spec.md`](./docs/TapPay-Technical-Spec.md) | Product and architecture spec |
-| [`SUPABASE_MAINNET.md`](./docs/SUPABASE_MAINNET.md) | `@username` database migration guide |
-| [`requirement.txt`](./docs/requirement.txt) | Development environment prerequisites |
-| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | How to contribute |
-
----
+Submission needs a public GitHub repo, an installable APK linked from this README, and a demo video of at most 3 minutes (YouTube, Loom, or X) that shows connect and sign. This repository is private until the owner publishes it. Do not put the video or a live site URL here until they exist.
 
 ## Team
 
 | | Name | X |
-|:--|:-----|:--|
+| --- | --- | --- |
 | | **Anurag Dubey** — Founder | [@anuraggdubeyy](https://x.com/anuraggdubeyy) |
 | | **Aditya Nishad** — Co-founder | [@AdityaNishad987](https://x.com/AdityaNishad987) |
-| | **Misbah Ansari** — UI/UX design | [@Misbahtwts](https://x.com/Misbahtwts) |
-
-<p align="center">
-  <a href="https://x.com/tapxpay">
-    <img src="https://img.shields.io/badge/Follow_TapPay-@tapxpay-000000?style=for-the-badge&logo=x&logoColor=white" alt="Follow @tapxpay" />
-  </a>
-</p>
-
----
-
-<p align="center">
-  <strong>© 2026 Anurag Dubey. All Rights Reserved.</strong>
-</p>
+| | **Misbah Ansari** — UI/UX | [@Misbahtwts](https://x.com/Misbahtwts) |
