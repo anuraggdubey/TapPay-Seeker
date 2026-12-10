@@ -1,13 +1,14 @@
 # TapPay — Technical Spec & Architecture
 
-**Monad Hackathon Build**
-Native Android app enabling phone-to-phone contactless payments (NFC tap) and username-based payments, settling on the Monad testnet.
+Native Android app: phone-to-phone NFC and `@username` payments. The Seeker target settles on Solana and prices with CoinGecko. The checked-in phone source is still the earlier EVM wallet. File-by-file port: [BUILD_PLAN.md](BUILD_PLAN.md). Product: [IDEA.md](IDEA.md).
+
+This spec's later sections describe the NFC design that is still worth keeping. Where they name the old chain, read them as the earlier implementation, not the submission.
 
 ---
 
 ## 1. Overview
 
-TapPay lets two people pay each other by physically tapping phones together (like Apple Pay / Google Pay's NFC tap), or by searching a username instead of a wallet address (like GPay's phone-number search). All transactions settle on-chain as MON testnet transfers.
+TapPay lets two people pay each other by physically tapping phones together (like Apple Pay / Google Pay's NFC tap), or by searching a username instead of a wallet address (like GPay's phone-number search). The Seeker target settles those payments on Solana. The checked-in phone app still settles on the earlier EVM wallet.
 
 Two payment modes:
 - **Tap Pay** — proximity-based, phone-to-phone, NFC HCE
@@ -23,7 +24,7 @@ Screens and marketing captures live under `docs/screenshots/social/`:
 | Pay (`@username`, amount keypad) | `payment screen.jpg` |
 | History | `history.jpg` |
 | Settings (network & account) | `settings.jpg` |
-| Product demo (NFC tap film) | `watermark-removed.mp4` |
+| Product film on the site | `web/public/videos/tappay-demo.mp4` |
 | README brand mark only | `logo.png` |
 
 ---
@@ -32,12 +33,12 @@ Screens and marketing captures live under `docs/screenshots/social/`:
 
 ### 2.1 Tap Pay Flow
 
-1. **Sender** opens TapPay, taps "Send," enters amount (e.g. 5 MON)
+1. **Sender** opens TapPay, taps "Send," enters amount (e.g. 500 INR)
 2. App shows "Hold phones together" screen — sender's phone now advertises via NFC HCE with the payment payload (amount + sender wallet address) encoded
 3. **Receiver** opens TapPay, taps "Receive" (or app auto-detects incoming NFC session)
 4. Receiver brings their phone close to sender's phone
 5. Receiver's phone (NFC reader role) reads the APDU response from sender's phone (HCE role), decodes amount + sender address
-6. Receiver sees a one-tap confirmation screen: "Receive 5 MON from 0xABC...?" with an **Accept** button
+6. Receiver sees a one-tap confirmation screen: "Receive 500 INR?" with an **Accept** button
 7. Receiver taps Accept → receiver's phone signs and broadcasts the transaction (receiver's wallet address as `to`, sender's as `from` context) OR sender's phone broadcasts once it gets an ACK from receiver — see §4.3 for who actually submits the tx
 8. Both phones show "Payment Sent" / "Payment Received" with a testnet explorer link once the transaction confirms
 
@@ -47,18 +48,19 @@ Screens and marketing captures live under `docs/screenshots/social/`:
 2. Types a username (e.g. `@anurag`) into a search bar
 3. App queries backend, resolves username → wallet address
 4. User enters amount, hits Send
-5. Standard wallet transaction is signed and broadcast to Monad testnet
+5. Standard wallet transaction is signed and broadcast
 6. Confirmation screen shown once mined
 
 ---
 
-## 3. Monad Integration
+## 3. Chain integration
 
-### 3.1 Network Details
-- **Chain**: Monad Testnet
-- **Native currency**: MON (testnet)
-- **RPC**: Monad testnet RPC endpoint (via public RPC or your own node/Alchemy-style provider once available)
-- Monad is EVM-compatible, so standard `ethers.js` / `viem` tooling works for signing and broadcasting
+The checked-in app signs with ethers and broadcasts to the earlier EVM network. The Seeker app signs with Mobile Wallet Adapter on Solana. See BUILD_PLAN.md.
+
+### 3.1 Network details
+- **Target**: Solana devnet, with a mainnet switch
+- **Settlement**: USDC. SOL pays the fee
+- **Prices**: CoinGecko, from a backend
 
 ### 3.2 Wallet Handling
 - Each user has a wallet keypair generated/imported on first app launch
@@ -66,9 +68,9 @@ Screens and marketing captures live under `docs/screenshots/social/`:
 - Public address is what gets shared via NFC tap or linked to a username
 
 ### 3.3 Transaction Flow (both payment modes)
-1. App builds a transaction object: `{ to, value, gasLimit, nonce, chainId: <monad testnet id> }`
+1. The checked-in app builds an EVM transaction object: `{ to, value, gasLimit, nonce, chainId }`
 2. Transaction signed locally using the sender's private key (via `ethers.Wallet` / `viem` local signer) — signing never touches the backend
-3. Signed raw transaction sent via RPC call `eth_sendRawTransaction` to the Monad testnet RPC
+3. The checked-in app sends the signed raw transaction with `eth_sendRawTransaction`. The Seeker app uses `signAndSendTransactions` instead.
 4. App polls the RPC (or listens via WebSocket if available) for the transaction receipt
 5. Once mined, both sender and receiver UI update with confirmation + explorer link
 
@@ -120,7 +122,7 @@ Web NFC (`navigator.nfc` in Chrome for Android) only supports **reading and writ
 
 ### 5.2 Backend Options
 - Lightweight backend (Node/Express or Supabase) with one table: `usernames(username TEXT UNIQUE, wallet_address TEXT, created_at)`
-- Alternative (more "web3-native" for hackathon judging): store the mapping in a small Monad smart contract instead of an off-chain DB — a `mapping(string => address)` contract that's cheap to read/write on testnet. This is a nice differentiator if judges like on-chain-everything.
+- Usernames stay in Supabase for the hackathon. An on-chain name program is optional and not on the critical path.
 
 ### 5.3 Search/Pay Flow
 1. User types username in search bar → debounced API call (or contract `view` call) to resolve address
@@ -165,7 +167,7 @@ NFC tap functionality can only be tested with two physical NFC-capable Android p
 | Mobile app | React Native |
 | NFC / HCE | `react-native-hce`, Android `HostApduService` |
 | Wallet / signing | `ethers.js` or `viem`, Android Keystore |
-| Chain | Monad Testnet (EVM-compatible) |
+| Chain | Solana (Seeker target). Checked-in code is still the earlier EVM wallet |
 | Username backend | Node/Express + DB, or on-chain mapping contract |
 | CI/Build | GitHub Actions (Gradle build on hosted runner) |
 | Local dev | Metro bundler, hot reload via installed dev client |
@@ -175,5 +177,5 @@ NFC tap functionality can only be tested with two physical NFC-capable Android p
 ## 8. Open Questions / Next Steps
 - Decide: on-chain username mapping contract vs off-chain DB (on-chain is a stronger hackathon story)
 - Decide: sender-broadcasts vs receiver-broadcasts transaction model (§4.3) — sender-broadcast is simpler and recommended
-- Confirm Monad testnet RPC endpoint + chain ID to hardcode in the app config
+- Follow BUILD_PLAN.md for the Solana cluster, the CoinGecko proxy, and the APK
 - Design the AID (Application Identifier) string for TapPay's HCE service

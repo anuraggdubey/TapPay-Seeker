@@ -58,7 +58,7 @@ export default function DocsPage() {
           </div>
           <h1>Everything you need to use TapPay</h1>
           <p className="docs-hero-lede">
-            TapPay is a non-custodial multi-chain Android wallet (Monad, Stellar, Solana, Base and more). Send money with a physical NFC tap, search{' '}
+            TapPay Seeker is a native Android wallet for Seeker on Solana. Send money with a physical NFC tap, search{' '}
             <span className="docs-code">@username</span>, or pay a wallet address directly — secured by your phone's fingerprint, face or screen lock,
             on-device signing, and fast settlement across supported chains.
           </p>
@@ -97,7 +97,7 @@ export default function DocsPage() {
               <h2>Overview</h2>
               <p>
                 TapPay combines contactless NFC with human-readable payments on{' '}
-                <strong style={{ color: 'var(--text-dark)' }}>multiple chains — Monad, Stellar, Solana, Base and more</strong>. Your wallet key is created on your phone, stays in Android secure
+                <strong style={{ color: 'var(--text-dark)' }}>Solana, for Seeker</strong>. Your wallet key is created on your phone, stays in Android secure
                 storage, and every payment needs your fingerprint, face or screen lock. You back up a 12-word recovery phrase once.
               </p>
               <DocsDemoVideo />
@@ -119,12 +119,12 @@ export default function DocsPage() {
                     <tr>
                       <td><strong>Username pay</strong></td>
                       <td>Remote / no tap</td>
-                      <td>Search <span className="docs-code">@username</span> → resolved to wallet → send MON or stablecoins.</td>
+                      <td>Search <span className="docs-code">@username</span> → resolved to wallet → send SOL, USDC, or another SPL token.</td>
                     </tr>
                     <tr>
                       <td><strong>Address pay</strong></td>
                       <td>Power users &amp; integrations</td>
-                      <td>Paste or scan a <span className="docs-code">0x…</span> address, pick token, confirm send.</td>
+                      <td>Paste or scan a Solana address, pick token, confirm send.</td>
                     </tr>
                   </tbody>
                 </table>
@@ -147,15 +147,15 @@ export default function DocsPage() {
                 <h3 style={{ marginTop: 0 }}>Account setup</h3>
                 <ul>
                   <li>Create a wallet on your phone, protected by your <strong>fingerprint, face or screen lock</strong>, and write down your 12-word recovery phrase.</li>
-                  <li>Optionally <strong>claim a username</strong> (e.g. <span className="docs-code">@anurag</span>) linked to your wallet across chains.</li>
-                  <li>Keep a small balance of <strong>MON</strong> for gas and/or supported stablecoins (AUSD, USDC, USDT) for sends.</li>
+                  <li>Optionally <strong>claim a username</strong> (e.g. <span className="docs-code">@anurag</span>) linked to your Solana address.</li>
+                  <li>Keep a little <strong>SOL</strong> for fees, and USDC or another SPL token for the payment. CoinGecko prices it in INR.</li>
                   <li>Grant <strong>NFC</strong> and notification permissions when prompted.</li>
                 </ul>
               </div>
               <div className="docs-card docs-card--lavender">
                 <h3 style={{ marginTop: 0 }}>Network</h3>
                 <ul>
-                  <li>App supports <strong>multiple chains</strong> — Monad, Stellar, Solana, Base and more.</li>
+                  <li>The phone app runs on <strong>Solana</strong> and is meant for <strong>Seeker</strong>.</li>
                   <li>Transactions confirm in about <strong>one second</strong> under normal conditions.</li>
                 </ul>
               </div>
@@ -171,7 +171,7 @@ export default function DocsPage() {
               <h3>Sender flow</h3>
               <ol className="docs-steps">
                 <li>Open TapPay and choose <strong>Send</strong> (or Tap Pay from home).</li>
-                <li>Enter the amount and token (native MON or supported ERC-20).</li>
+                <li>Enter the amount and token (SOL, USDC, or another SPL token).</li>
                 <li>When you see <strong>Ready to tap</strong>, your phone begins advertising the session over HCE.</li>
                 <li>Hold your phone back-to-back with the receiver&apos;s phone (~4&nbsp;cm).</li>
                 <li>After the receiver accepts, your phone <strong>signs locally</strong> and submits via <span className="docs-code">TapPayLedger</span> or <span className="docs-code">MultiTokenLedger</span>.</li>
@@ -200,9 +200,7 @@ export default function DocsPage() {
             <section id="username-pay" className="docs-section">
               <h2>Username pay</h2>
               <p>
-                Username pay works like sending to a handle instead of a hex address. Usernames map to wallet addresses via the
-                on-chain <span className="docs-code">UsernameRegistry</span> contract, with Supabase caching for fast lookup on
-                chain ID 143.
+                Username pay works like sending to a handle instead of a long account address. The handle resolves to a Solana address.
               </p>
               <h3>Claim your username</h3>
               <ul>
@@ -213,9 +211,9 @@ export default function DocsPage() {
               <ol className="docs-steps">
                 <li>Tap <strong>Pay</strong> and search for <span className="docs-code">@username</span>.</li>
                 <li>Confirm the resolved wallet (truncated address shown for safety).</li>
-                <li>Select token: MON, AUSD, USDC, or USDT.</li>
+                <li>Select SOL, USDC, or another SPL token. CoinGecko shows the INR value.</li>
                 <li>Enter amount on the keypad and confirm with biometrics.</li>
-                <li>Transaction routes through <span className="docs-code">MultiTokenLedger</span> for ERC-20 or native ledger methods for MON.</li>
+                <li>The wallet signs a Solana transfer. Merchants receive USDC.</li>
               </ol>
             </section>
 
@@ -226,7 +224,7 @@ export default function DocsPage() {
                 in the Pay flow.
               </p>
               <ol className="docs-steps">
-                <li>Choose <strong>Pay</strong> → enter or paste a valid <span className="docs-code">0x</span> Ethereum-style address.</li>
+                <li>Choose <strong>Pay</strong> → enter or paste a Solana address.</li>
                 <li>The app validates checksum/format before you continue.</li>
                 <li>Pick token and amount, then confirm — same signing pipeline as username pay.</li>
                 <li>Receipts show the address and, when available, reverse username lookup.</li>
@@ -250,21 +248,21 @@ export default function DocsPage() {
                   </thead>
                   <tbody>
                     <tr>
-                      <td><strong>MON</strong></td>
-                      <td>Native gas and transfers via <span className="docs-code">payWithLog</span></td>
+                      <td><strong>SOL</strong></td>
+                      <td>Network fees and native transfers</td>
                     </tr>
                     <tr>
-                      <td><strong>AUSD</strong></td>
-                      <td>Agora Dollar — cross-border stablecoin sends</td>
+                      <td><strong>Any SPL token</strong></td>
+                      <td>Priced with CoinGecko, checked for basic token safety, settled to USDC</td>
                     </tr>
                     <tr>
-                      <td><strong>USDC / USDT</strong></td>
-                      <td>ERC-20 stablecoin sends via <span className="docs-code">payERC20WithLog</span></td>
+                      <td><strong>USDC</strong></td>
+                      <td>Merchant settlement on Solana. Price data by CoinGecko.</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
-              <p>Ensure sufficient token balance and a little MON for gas on ERC-20 transfers.</p>
+              <p>Ensure sufficient token balance and a little SOL for the network fee.</p>
             </section>
 
             <section id="security" className="docs-section">
@@ -288,26 +286,26 @@ export default function DocsPage() {
                 <table className="docs-table">
                   <tbody>
                     <tr>
-                      <th>Supported chains</th>
-                      <td>Monad, Stellar, Solana, Base and more</td>
+                      <th>Network</th>
+                      <td>Solana on Seeker</td>
                     </tr>
                     <tr>
-                      <th>Monad chain ID</th>
-                      <td><span className="docs-code">143</span></td>
+                      <th>Cluster</th>
+                      <td><span className="docs-code">devnet</span> by default</td>
                     </tr>
                     <tr>
-                      <th>Monad RPC</th>
-                      <td><span className="docs-code">https://rpc.monad.xyz</span></td>
+                      <th>Prices</th>
+                      <td>CoinGecko, attributed on screen</td>
                     </tr>
                     <tr>
-                      <th>Finality (Monad)</th>
-                      <td>~1 second (typical)</td>
+                      <th>Wallet</th>
+                      <td>Mobile Wallet Adapter or Seeker Connect</td>
                     </tr>
                     <tr>
                       <th>Explorer</th>
                       <td>
-                        <a href="https://monadscan.com" target="_blank" rel="noopener noreferrer">
-                          monadscan.com <ExternalLink size={12} style={{ verticalAlign: 'middle' }} />
+                        <a href="https://explorer.solana.com" target="_blank" rel="noopener noreferrer">
+                          explorer.solana.com <ExternalLink size={12} style={{ verticalAlign: 'middle' }} />
                         </a>
                       </td>
                     </tr>
@@ -317,8 +315,8 @@ export default function DocsPage() {
             </section>
 
             <section id="contracts" className="docs-section">
-              <h2>On-chain contracts</h2>
-              <p>Verified deployments on Monad Mainnet (read-only — no custody):</p>
+              <h2>Settlement</h2>
+              <p>Solana settlement for the Seeker app (the phone app still to be ported; this site is the landing page):</p>
               <div className="docs-table-wrap">
                 <table className="docs-table">
                   <thead>
@@ -330,42 +328,42 @@ export default function DocsPage() {
                   </thead>
                   <tbody>
                     <tr>
-                      <td>TapPayLedger</td>
-                      <td>NFC / native MON rail</td>
+                      <td>SOL and USDC</td>
+                      <td>NFC tap, then a Solana transfer</td>
                       <td>
-                        <a href="https://monadscan.com/address/0x03907aE845E016f5F1605BAE4e6392C3491e03f1" target="_blank" rel="noopener noreferrer">
-                          0x0390…e03f1
+                        <a href="https://docs.solanamobile.com" target="_blank" rel="noopener noreferrer">
+                          SOL / USDC
                         </a>
                       </td>
                     </tr>
                     <tr>
-                      <td>MultiTokenLedger</td>
-                      <td>ERC-20 &amp; cross-border rail</td>
+                      <td>Any SPL token</td>
+                      <td>CoinGecko INR price, USDC to the merchant</td>
                       <td>
-                        <a href="https://monadscan.com/address/0x15319f757FC0e600E681bC0bffD69541916F8860" target="_blank" rel="noopener noreferrer">
-                          0x1531…8860
+                        <a href="https://docs.solanamobile.com/get-started/mobile-wallet-adapter" target="_blank" rel="noopener noreferrer">
+                          SPL tokens
                         </a>
                       </td>
                     </tr>
                     <tr>
-                      <td>UsernameRegistry</td>
-                      <td><span className="docs-code">@username</span> ↔ address</td>
+                      <td>@username</td>
+                      <td>@username to a Solana address</td>
                       <td>
-                        <a href="https://monadscan.com/address/0x458DD61Db411ec1feFC069B7B094a983E3a3E265" target="_blank" rel="noopener noreferrer">
-                          0x458D…E265
+                        <a href="https://docs.coingecko.com" target="_blank" rel="noopener noreferrer">
+                          Seeker
                         </a>
                       </td>
                     </tr>
                   </tbody>
                 </table>
               </div>
-              <p>Tap any address in the table to open the full contract on Monadscan.</p>
+              <p>Price data by CoinGecko wherever a fiat amount is shown.</p>
             </section>
 
             <section id="testing" className="docs-section">
               <h2>Get the app</h2>
               <p>
-                The multi-chain TapPay APK is coming soon. Follow progress on the{' '}
+                The Seeker APK is coming soon. Follow progress on the{' '}
                 <Link to="/download">APK page</Link> — no developer setup required once it launches.
               </p>
               <ul>
@@ -399,8 +397,8 @@ export default function DocsPage() {
               <div className="docs-card">
                 <h3 style={{ marginTop: 0 }}>Transaction failed</h3>
                 <ul>
-                  <li>Insufficient MON for gas or insufficient token balance.</li>
-                  <li>Retry on stable network; view details on Monadscan from the receipt.</li>
+                  <li>Not enough SOL for the fee, or not enough of the token you are sending.</li>
+                  <li>Retry, then open the signature on a Solana explorer from the receipt.</li>
                 </ul>
               </div>
             </section>
@@ -419,9 +417,9 @@ export default function DocsPage() {
                 </a>
               </div>
               <p style={{ marginTop: 20 }}>
-                Questions about a supported chain? For Monad, see{' '}
-                <a href="https://docs.monad.xyz" target="_blank" rel="noopener noreferrer">
-                  docs.monad.xyz
+                Building the phone app? Start with{' '}
+                <a href="https://docs.solanamobile.com" target="_blank" rel="noopener noreferrer">
+                  Solana Mobile docs
                 </a>
                 .
               </p>

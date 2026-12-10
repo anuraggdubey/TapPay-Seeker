@@ -21,7 +21,7 @@ Any endpoint that serves a request sees your **IP address** together with the **
 For maximum privacy, or if you run a node, set your own endpoint in **Settings > Network > Your own RPC**.
 
 - It must be `https`, with no username, password or query string, and a public hostname.
-- It is verified before it is saved: it must answer `eth_chainId` with Monad (`143`).
+- The checked-in phone app still verifies a custom RPC with `eth_chainId`. The Seeker port checks a Solana RPC instead. See [BUILD_PLAN.md](BUILD_PLAN.md).
 - When set, it is the **only** endpoint used for broadcasts, receipts and reads. There is **no silent fallback** to the public providers, and the receipt check trusts your own node on its own (there is only one endpoint to ask).
 - Choose a node you trust: it will see your IP with your payments, and if it is offline the app reports an error instead of switching.
 - Use **Use Default Endpoints** to go back.
