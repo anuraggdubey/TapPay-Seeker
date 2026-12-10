@@ -46,7 +46,7 @@ export const PlayBentoGrid: React.FC<PlayBentoGridProps> = ({ variant = 'waitlis
           <ShieldCheck size={44} color="var(--signal)" strokeWidth={1.8} className="play-bento-icon" />
         </div>
         <div className="play-bento-card play-bento-card--coral">
-          <h3>Multi-chain — fast finality</h3>
+          <h3>Solana — fast finality</h3>
           <Zap size={42} color="var(--danger)" strokeWidth={1.8} className="play-bento-icon" />
         </div>
       </div>

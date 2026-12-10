@@ -1,6 +1,6 @@
 # Supabase — Mainnet username registry
 
-TapPay uses **one** username table for **Monad Mainnet (chain ID 143)**. Wallet addresses are the same on testnet and mainnet for the same key, so **existing users keep their `@username`** after migration—no second signup.
+The checked-in username table still stores EVM addresses and chain id 143. The Seeker port stores a Solana address and drops that check. See [BUILD_PLAN.md](BUILD_PLAN.md). Existing handles can stay. Users do not need a second signup if you migrate the address column.
 
 ## What you need to run (one time)
 
@@ -35,8 +35,8 @@ You do **not** need users to claim their username again. The migration sets `cha
 ## App behavior after migration
 
 - New registrations: `registry.ts` inserts `chain_id: 143`.
-- `@username` pay: resolves address from Supabase, then pays on **Monad Mainnet** via `MONAD_CONFIG` (143).
-- Startup: `assertMainnetOnlyConfig()` throws if `monad.ts` is pointed at testnet RPC or chain ID.
+- `@username` pay: resolves an address from Supabase, then pays with the wallet the phone is configured for.
+- Startup: `assertMainnetOnlyConfig()` in the checked-in app refuses a testnet RPC. The Seeker build must allow devnet. See [BUILD_PLAN.md](BUILD_PLAN.md).
 
 ## If SQL fails with “relation already exists” / constraint errors
 

@@ -4,7 +4,7 @@ Thank you for contributing to TapPay!
 
 TapPay moves real money, so we keep a high bar for changes. This guide is short on purpose. Read it once, then use it as a checklist.
 
-> **License note:** TapPay is "All Rights Reserved" (see [LICENSE](LICENSE) and [COPYRIGHT.md](COPYRIGHT.md)). By submitting a contribution you agree it may be used, modified and distributed as part of TapPay under the project's license. Only the maintainer may change `LICENSE`, `COPYRIGHT.md` or `.github/CODEOWNERS`; edits to them by anyone else are reverted automatically.
+> **License note:** TapPay is "All Rights Reserved" (see [LICENSE](../LICENSE) and [COPYRIGHT.md](../COPYRIGHT.md)). By submitting a contribution you agree it may be used, modified and distributed as part of TapPay under the project's license. Only the maintainer may change `LICENSE`, `COPYRIGHT.md` or `.github/CODEOWNERS`; edits to them by anyone else are reverted automatically.
 
 By taking part you also agree to follow our [Code of Conduct](./CODE_OF_CONDUCT.md).
 
@@ -25,8 +25,8 @@ Closes #12
 ## Quick Setup
 
 ```bash
-git clone https://github.com/<your-username>/Tap-Pay.git   # your fork
-cd Tap-Pay
+git clone https://github.com/anuraggdubey/TapPay-Seeker.git
+cd TapPay-Seeker
 npm install              # also runs the React Native Gradle patch
 
 npm start                # Metro bundler
@@ -42,7 +42,7 @@ npm run web:dev          # marketing site (web/)
 
 Requirements: Node.js 22, JDK 17, Android SDK + NDK. Tap testing needs **two NFC-capable Android phones**; emulators cannot do Host Card Emulation.
 
-**Need more details?** See the [README](./README.md) for the architecture and [docs/](./docs) for specs.
+**Need more details?** See the [README](../README.md) for the architecture and this folder for specs.
 
 For contract deployment, copy `.env.example` to `.env` and use a **throwaway deployer key**. Never use a key that holds real funds, and never commit `.env`.
 
@@ -63,9 +63,10 @@ New chains are added through the chain adapter layer. Open an issue and agree on
 
 ### Project documentation
 
-- **[README.md](./README.md)** — product overview, networks, architecture, setup
-- **[docs/TapPay-Technical-Spec.md](./docs/TapPay-Technical-Spec.md)** — product and architecture spec
-- **[docs/SUPABASE_MAINNET.md](./docs/SUPABASE_MAINNET.md)** — `@username` database migration guide
+- **[README.md](../README.md)** — product overview and setup
+- **[TapPay-Technical-Spec.md](./TapPay-Technical-Spec.md)** — product and architecture spec
+- **[SUPABASE_MAINNET.md](./SUPABASE_MAINNET.md)** — `@username` database migration guide
+- **[BUILD_PLAN.md](./BUILD_PLAN.md)** — Seeker port
 
 ## Git Workflow
 
@@ -193,7 +194,7 @@ Before you open one:
 
 1. Search **open and closed** [issues](../../issues) with a few keywords
 2. Search open and closed [pull requests](../../pulls)
-3. Read the [README](./README.md) and `docs/`
+3. Read the [README](../README.md) and this folder
 4. Make sure you are on the latest `main`
 
 Then use [GitHub Issues](../../issues) with:
@@ -221,7 +222,7 @@ Then use [GitHub Issues](../../issues) with:
 
 ## Getting Help
 
-- Check the [README](./README.md) and [docs/](./docs)
+- Check the [README](../README.md) and this folder
 - Ask in [GitHub Issues](../../issues) or Discussions
 - Follow [@tapxpay](https://x.com/tapxpay) for project news
 

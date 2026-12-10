@@ -1,7 +1,7 @@
 ================================================================================
 TapPay — Complete Project Requirements & Contributor Setup Guide
 ================================================================================
-Monad Hackathon: Phone-to-Phone NFC Tap-to-Pay & Username Pay App (React Native)
+Seeker: Phone-to-Phone NFC Tap-to-Pay on Solana (React Native)
 ================================================================================
 
 This document lists EVERY requirement, dependency, tool, SDK, runtime version,
@@ -18,7 +18,7 @@ TABLE OF CONTENTS
 5. NPM Development Dependencies
 6. Android SDK & Native Toolchain Requirements
 7. Android Native Permissions & Manifest Configurations
-8. Monad Testnet & Web3 Requirements
+8. Solana, Seeker, and CoinGecko requirements
 9. CI/CD Environment Requirements (GitHub Actions)
 10. One-Command Quick Install Guide for Contributors
 
@@ -59,7 +59,7 @@ TABLE OF CONTENTS
   * Android OS version: Android 7.0+ (API Level 24+)
 - Connectivity:
   * USB Debugging enabled via Android Developer Options
-  * Active Wi-Fi / Cellular internet connection (to talk to Monad RPC)
+  * Active Wi-Fi / Cellular internet connection (Solana RPC and the CoinGecko proxy)
 
 
 ================================================================================
@@ -98,9 +98,9 @@ Install these into the project via `npm install`:
 - react-native-nfc-manager: ^3.14.0
   * Purpose: Enables NFC Reader mode on the receiver device to read APDU responses
 
-[Web3, Wallet & Monad Testnet (Spec §3)]
-- ethers: ^6.13.0
-  * Purpose: EVM wallet generation, private key signing, raw tx broadcast to Monad testnet
+[Wallet and prices — see docs/BUILD_PLAN.md]
+- The checked-in app still uses ethers for the earlier EVM wallet.
+  * Seeker target: Mobile Wallet Adapter, @solana/spl-token, CoinGecko via a backend proxy
 - react-native-get-random-values: ^1.11.0
   * Purpose: Crypto CSPRNG polyfill required by ethers in React Native environment
 - @ethersproject/shims: ^5.7.0
@@ -198,18 +198,16 @@ In `android/app/src/main/AndroidManifest.xml`:
 
 
 ================================================================================
-8. MONAD TESTNET & WEB3 REQUIREMENTS
+8. SOLANA, SEEKER, AND COINGECKO
 ================================================================================
-Configure in `src/config/monad.ts`:
+The checked-in phone config is still the earlier EVM wallet. The port is
+docs/BUILD_PLAN.md. Target:
 
-- Network Name: Monad Testnet
-- Native Currency: MON
-- Decimals: 18
-- Default RPC Endpoint: https://testnet-rpc.monad.xyz/ (or custom Alchemy/node URL)
-- Chain ID: 10143
-- Block Explorer: https://testnet.monadexplorer.com/
-- Testnet Faucet: Access to Monad official testnet faucet to fund wallets with test MON
-- Key Storage: Hardware-backed Android Keystore (AES-256 GCM encrypted via react-native-keychain)
+- Cluster: devnet by default, mainnet-beta via env
+- Wallet: Mobile Wallet Adapter or Seeker Connect
+- Prices: CoinGecko through a server. Never put the key in the APK
+- Settlement: USDC. SOL for fees
+- Scaffold: npx solana-mobile@latest create
 
 
 ================================================================================

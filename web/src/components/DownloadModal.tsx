@@ -100,10 +100,10 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({ isOpen, onClose })
             <Smartphone size={28} />
           </div>
           <h3 style={{ fontSize: '26px', fontWeight: 700, letterSpacing: '-0.02em', marginBottom: '6px' }}>
-            Multi-Chain APK Coming Soon
+            Solana APK Coming Soon
           </h3>
           <p style={{ color: 'var(--text-dark-muted)', fontSize: '15px', lineHeight: 1.55, maxWidth: '360px', margin: '0 auto' }}>
-            The TapPay APK is on the way. Soon you will make instant NFC tap-to-pay transactions across Monad, Stellar, Solana, Base and more.
+            The Seeker APK is on the way. Tap to pay on Solana, with CoinGecko prices in your local currency.
           </p>
         </div>
 
@@ -136,7 +136,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({ isOpen, onClose })
             <span>Android APK · Coming Soon</span>
           </div>
           <p style={{ fontSize: '13px', color: 'var(--text-dark-muted)', lineHeight: 1.5, margin: 0 }}>
-            Android 10+ · NFC required · Multi-Chain
+            Android 10+ · NFC required · Solana
           </p>
         </div>
 
@@ -160,7 +160,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({ isOpen, onClose })
             textDecoration: 'none',
           }}
         >
-          <span>Multi-Chain APK — Coming Soon</span>
+          <span>Solana APK — Coming Soon</span>
           <ArrowUpRight size={18} />
         </Link>
         <a
