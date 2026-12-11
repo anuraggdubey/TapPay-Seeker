@@ -1,3 +1,4 @@
+import bs58 from 'bs58';
 import { Buffer } from 'buffer';
 import {
   Connection,
@@ -11,12 +12,18 @@ import {
 import {
   TOKEN_PROGRAM_ID,
   getAssociatedTokenAddressSync,
-  createAssociatedTokenAccountIdempotentInstruction,
   createTransferCheckedInstruction,
   getMint,
   unpackAccount,
   decodeTransferCheckedInstruction,
 } from '@solana/spl-token';
+import {
+  PAYMENT_PROGRAM_ID,
+  PAYMENT_RECEIPT_SIZE,
+  requirePaymentProgram,
+  programPaymentInstruction,
+  verifyProgramReceipt,
+} from './paymentProgram';
 import { MEMO_PROGRAM } from '../config/solana';
 import { parseAtomic, formatAtomic } from '../utils/amounts';
 import type { PaymentIntent } from '../types/payment';
@@ -59,20 +66,17 @@ export async function transferInstructions(
       keys: [],
       data: Buffer.from(`tappay:${intent.reference}`),
     });
+  await requirePaymentProgram(rpc);
+  let rent = BigInt(
+    await rpc.getMinimumBalanceForRentExemption(PAYMENT_RECEIPT_SIZE),
+  );
   if (!intent.mint)
     return {
       instructions: [
         memo(),
-        referenceInstruction(
-          SystemProgram.transfer({
-            fromPubkey: owner,
-            toPubkey: recipient,
-            lamports: parseAtomic(intent.amount, 9),
-          }),
-          intent.reference,
-        ),
+        programPaymentInstruction(owner, intent, parseAtomic(intent.amount, 9)),
       ],
-      rent: 0n,
+      rent,
     };
   const mint = new PublicKey(intent.mint);
   const info = await getMint(rpc, mint, 'confirmed', TOKEN_PROGRAM_ID);
@@ -84,41 +88,55 @@ export async function transferInstructions(
     false,
     TOKEN_PROGRAM_ID,
   );
-  const exists = await rpc.getAccountInfo(destination, 'confirmed');
-  const instructions: TransactionInstruction[] = [
-    createAssociatedTokenAccountIdempotentInstruction(
-      owner,
-      destination,
-      recipient,
-      mint,
-    ),
-  ];
-  const rent = exists
-    ? 0n
-    : BigInt(await rpc.getMinimumBalanceForRentExemption(165));
-  const sources = await rpc.getTokenAccountsByOwner(owner, { mint });
-  let remaining = amount;
-  for (const item of sources.value) {
-    const account = unpackAccount(item.pubkey, item.account, TOKEN_PROGRAM_ID);
-    if (account.isFrozen || account.amount === 0n || remaining === 0n) continue;
-    const take = account.amount < remaining ? account.amount : remaining;
+  if (!(await rpc.getAccountInfo(destination, 'confirmed')))
+    rent += BigInt(await rpc.getMinimumBalanceForRentExemption(165));
+  const sources = (await rpc.getTokenAccountsByOwner(owner, { mint })).value
+    .map(item => ({
+      key: item.pubkey,
+      account: unpackAccount(item.pubkey, item.account, TOKEN_PROGRAM_ID),
+    }))
+    .filter(item => !item.account.isFrozen && item.account.amount > 0n)
+    .sort((a, b) =>
+      a.account.amount === b.account.amount
+        ? 0
+        : a.account.amount > b.account.amount
+        ? -1
+        : 1,
+    );
+  const source = sources[0];
+  if (
+    !source ||
+    sources.reduce((sum, item) => sum + item.account.amount, 0n) < amount
+  )
+    throw new Error('Insufficient unfrozen token balance');
+  const instructions: TransactionInstruction[] = [];
+  let remaining =
+    amount > source.account.amount ? amount - source.account.amount : 0n;
+  // Consolidate only the necessary amount into an already owned token account.
+  // Consolidation and program settlement are atomic; no extra source ATA rent.
+  for (const item of sources.slice(1)) {
+    if (!remaining) break;
+    const take =
+      item.account.amount < remaining ? item.account.amount : remaining;
     instructions.push(
-      memo(),
-      referenceInstruction(
-        createTransferCheckedInstruction(
-          item.pubkey,
-          mint,
-          destination,
-          owner,
-          take,
-          info.decimals,
-        ),
-        intent.reference,
+      createTransferCheckedInstruction(
+        item.key,
+        mint,
+        source.key,
+        owner,
+        take,
+        info.decimals,
       ),
     );
     remaining -= take;
   }
-  if (remaining > 0n) throw new Error('Insufficient unfrozen token balance');
+  instructions.push(
+    memo(),
+    programPaymentInstruction(owner, intent, amount, {
+      source: source.key,
+      destination,
+    }),
+  );
   return { instructions, rent };
 }
 export async function compilePayment(
@@ -244,8 +262,52 @@ export async function verifyPayment(
   } catch {
     return null;
   }
-  for (const ix of message.instructions) {
+  let instructions = message.instructions;
+  let programBound = false;
+  const programIndex = instructions.findIndex(ix =>
+    ix.programId.equals(PAYMENT_PROGRAM_ID),
+  );
+  if (intent.programId || programIndex !== -1) {
     if (
+      (intent.programId &&
+        intent.programId !== PAYMENT_PROGRAM_ID.toBase58()) ||
+      programIndex < 0
+    )
+      return null;
+    const receipt = await verifyProgramReceipt(
+      rpc,
+      message.payerKey,
+      intent,
+      instructions[programIndex],
+    );
+    if (!receipt || (expected > 0n && receipt.amount !== expected)) return null;
+    const inner = result.meta.innerInstructions?.find(
+      group => group.index === programIndex,
+    );
+    if (!inner) return null;
+    const keys = result.transaction.message.getAccountKeys({
+      accountKeysFromLookups: result.meta.loadedAddresses || {
+        writable: [],
+        readonly: [],
+      },
+    });
+    instructions = inner.instructions.map(
+      ix =>
+        new TransactionInstruction({
+          programId: keys.get(ix.programIdIndex)!,
+          keys: ix.accounts.map(index => ({
+            pubkey: keys.get(index)!,
+            isSigner: result.transaction.message.isAccountSigner(index),
+            isWritable: result.transaction.message.isAccountWritable(index),
+          })),
+          data: Buffer.from(bs58.decode(ix.data)),
+        }),
+    );
+    programBound = true;
+  }
+  for (const ix of instructions) {
+    if (
+      !programBound &&
       !ix.keys.some(k => k.pubkey.equals(ref) && !k.isSigner && !k.isWritable)
     )
       continue;

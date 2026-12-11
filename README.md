@@ -6,7 +6,7 @@ Native Android NFC and QR payments on Solana, with wallet approval through Mobil
 
 ## Run locally
 
-Requires Node 24+, npm, JDK 17, Android SDK 36 / NDK 27.1.12297006, and Rust 1.94+ for the optional standalone gateway.
+This Android build is devnet-only. Requires Node 24+, npm, JDK 17, Android SDK 36 / NDK 27.1.12297006, and Rust 1.94+ for the optional standalone gateway.
 
 ```sh
 npm ci
@@ -38,7 +38,7 @@ The payer can estimate an exact input amount from current token and USDC prices,
 
 Mobile Wallet Adapter connects, reauthorizes, signs username ownership messages and signs/sends versioned payments. The native Android app contains Kotlin reader mode and a Java HostApduService for Type 4 NDEF. The receiver advertises a Solana Pay transfer URL; the payer reads it over NFC or scans its QR with the native camera. Wallet approval follows explicit recipient, amount, fee and rent review.
 
-SOL and classic SPL Token transfers use existing Solana programs; **no custom custody program is required**. Mainnet optionally composes Jupiter Swap V2 instructions and an exact USDC transfer in one atomic transaction. Devnet supports direct SOL and Circle test USDC. Quote and request expiry are enforced before wallet invocation; blockhash expiry bounds the signed attempt. A reference alone is never settlement evidence: the verifier checks the actual successful transfer, mint, recipient ATA, authority, amount and recipient net credit.
+SOL and classic SPL Token payments now pass through the custom **TapPay Anchor payment program**, which invokes the existing System/Token programs and records a permanent payer-scoped receipt. Funds move directly between wallets; the program has no custody or withdrawal instruction. See [program rules, deployment and tooling](docs/ANCHOR_PROGRAM.md). The app is restricted to **devnet**. Mainnet/Jupiter code is deferred and cannot be enabled in this build. Receiving assets in the app are SOL and Circle devnet USDC; program-level classic SPL tests also use an explicitly labeled fixture mint. Quote and request expiry are enforced before wallet invocation; blockhash expiry bounds the signed attempt. A reference alone is never settlement evidence: program-bound requests require the correctly owned program receipt plus the actual successful inner transfer, mint, recipient ATA, authority, amount and recipient net credit. The program enforces expiry at execution and rejects an already settled payer/reference.
 
 The official Solana Mobile CLI baseline was generated and adapted into the existing native shell. See [template provenance and eligibility caveat](docs/SOLANA_MOBILE_TEMPLATE.md). Retaining the bare native shell differs from running the generated Expo application unchanged.
 
@@ -46,7 +46,7 @@ The official Solana Mobile CLI baseline was generated and adapted into the exist
 
 Fresh Supabase migrations implement exact handle lookup, case-sensitive Solana addresses, cluster isolation, expiring Ed25519 challenges, atomic single-use proof consumption, a 60-day release cooldown, hashed rate buckets and cleanup jobs. Anonymous clients cannot enumerate or modify identity tables.
 
-Payment intents are saved before invoking the wallet. Account/cluster history is encrypted with AES-GCM and a device-protected key. Unknown submissions are reconciled by reference before another attempt is permitted. Incoming intents also persist so a backgrounded receiver can discover settlement later. History is TapPay activity recorded on this device, not a complete account indexer. Wallet recovery belongs to the connected wallet.
+Payment intents are saved before invoking the wallet. Account/cluster history is encrypted with AES-GCM and a device-protected key. Unknown submissions are reconciled by reference before another attempt is permitted. Incoming intents also persist so a backgrounded receiver can discover settlement later. The app also recovers this program’s verified on-chain receipts after a fresh installation. Recovery is bounded and is not a complete account indexer; pre-program activity still depends on existing local history. Wallet recovery belongs to the connected wallet.
 
 ## Verification
 
@@ -92,3 +92,12 @@ Captured from the restored original app design on the isolated Android emulator.
 Live MWA username payment: [0.001 SOL on devnet](https://explorer.solana.com/tx/JMLFNsoeo7w2VZZiCJTLY3mubG6SQ1zM2zh44syKmWY4KzG6x9ohy1Wtp4mCF3umRBdBTgY9nLiFZcYKx7UrgD4?cluster=devnet). Live address and QR receive evidence is recorded in [checklist.md](checklist.md). `npm run test:smoke -- --spl` additionally creates an isolated six-decimal devnet fixture token; it never represents that token as USDC.
 
 Read [security boundaries and review status](docs/SECURITY_REVIEW.md) before production use. Passing tests and devnet transfers are not an independent security audit.
+
+## Deployed Anchor program
+
+[TapPay on devnet](https://explorer.solana.com/address/8XC7SEseRBVien2uGqvW8sEGLBW6FW5n3iQdqGTLNfwD?cluster=devnet) is deployed and its downloaded ELF matches the tested artifact. The canonical on-chain IDL also matches the generated interface.
+
+- [Program SOL payment](https://explorer.solana.com/tx/fvgp2aiUEA66gBXuijLzPBsKCzX1RjXBfFmp2kMVuhdzSDGDs7MrWXobTGZB1CGM7TZ4zaYchSynHcL6jCx6RGf?cluster=devnet).
+- [Program SPL fixture payment](https://explorer.solana.com/tx/3X6b7oZc3REK4psLsMr4hXPBdNpDMz4KyG2EKfFRYsAeh2XX3nLhm5SCqAQWB2UXAZKnbW6caVprop8PZJSKKgk2?cluster=devnet), explicitly not Circle USDC.
+
+Both permanent receipts and replay-rejection simulations are recorded in `onchain/deployments/live-checks.json`. Build, testing, authority and rent details are in [docs/ANCHOR_PROGRAM.md](docs/ANCHOR_PROGRAM.md). Earlier direct-transfer screenshots/signatures document the initial migration stage; packaged-program Android acceptance is tracked separately in the checklist.

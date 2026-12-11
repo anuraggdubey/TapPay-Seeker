@@ -12,6 +12,7 @@ import {
   StyleSheet,
   ScrollView,
   RefreshControl,
+  Alert,
   useWindowDimensions,
   Platform,
 } from 'react-native';
@@ -207,10 +208,15 @@ export default function HomeScreen() {
   const onRefresh = useCallback(async () => {
     triggerHaptic.impactMedium();
     setRefreshing(true);
-    await refreshBalance();
-    if (address) await reconcilePendingTransactions(address);
-    loadRecent();
-    setRefreshing(false);
+    try {
+      await refreshBalance();
+      if (address) await reconcilePendingTransactions(address);
+      loadRecent();
+    } catch (error) {
+      Alert.alert('Refresh unavailable', (error as Error).message);
+    } finally {
+      setRefreshing(false);
+    }
   }, [address, refreshBalance, loadRecent]);
 
   const copyAddress = () => {

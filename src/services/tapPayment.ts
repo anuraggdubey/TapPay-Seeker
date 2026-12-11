@@ -1,3 +1,5 @@
+import { paymentReceiptAddress } from './programAddress';
+import { PAYMENT_PROGRAM_ADDRESS } from '../config/paymentProgram';
 import { encodePaymentRequest, decodePaymentRequest } from '../utils/apdu';
 import { Keypair, PublicKey } from '@solana/web3.js';
 import {
@@ -30,6 +32,7 @@ export function createIntent(
 ): PaymentIntent {
   return {
     version: 1,
+    programId: PAYMENT_PROGRAM_ADDRESS,
     cluster: CLUSTER,
     recipient,
     reference: Keypair.generate().publicKey.toBase58(),
@@ -57,6 +60,7 @@ export async function preparePayment(
 ): Promise<PaymentPreview> {
   if (!intent.amount || !decodePaymentRequest(encodePaymentRequest(intent)))
     throw new Error('Invalid payment request');
+  intent = { ...intent, programId: PAYMENT_PROGRAM_ADDRESS };
   const owner = getWalletSession()?.address;
   if (!owner) throw new Error('Connect a wallet first');
   if (intent.cluster !== CLUSTER || intent.expiresAt <= Date.now())
@@ -135,6 +139,12 @@ export async function sendPreparedPayment(
       walletAddress: owner,
       cluster: CLUSTER,
       direction: 'sent',
+      programReceipt: intent.programId
+        ? paymentReceiptAddress(
+            new PublicKey(owner),
+            intent.reference,
+          ).toBase58()
+        : undefined,
       counterparty: intent.recipient,
       counterpartyUsername: preview.counterpartyUsername,
       amount: intent.amount,
@@ -318,6 +328,12 @@ export async function waitForIncomingPayment(
         cluster: CLUSTER,
         direction: 'received',
         counterparty: found.payment.sender,
+        programReceipt: intent.programId
+          ? paymentReceiptAddress(
+              new PublicKey(found.payment.sender),
+              intent.reference,
+            ).toBase58()
+          : undefined,
         amount: found.payment.amount,
         mint: intent.mint,
         tokenSymbol: getTokenByMint(intent.mint)?.symbol || 'SPL',

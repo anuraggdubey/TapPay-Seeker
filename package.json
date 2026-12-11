@@ -18,7 +18,11 @@
     "typecheck": "tsc --noEmit",
     "test:smoke": "tsx scripts/devnet-smoke.ts",
     "test:protocol": "tsx --test tests/*.test.ts",
-    "check:chain": "node scripts/check-chain-removal.js"
+    "check:chain": "node scripts/check-chain-removal.js",
+    "program:build": "cd onchain && anchor build --tools-version v1.53 --arch v3 -- --jobs 2",
+    "program:test": "cargo test --manifest-path onchain/Cargo.toml --locked -j 2",
+    "program:verify": "tsx scripts/verify-anchor.ts",
+    "program:deploy:devnet": "tsx scripts/deploy-anchor.ts"
   },
   "dependencies": {
     "@noble/ciphers": "^2.4.0",
@@ -30,7 +34,7 @@
     "@react-navigation/native-stack": "^7.18.10",
     "@solana-mobile/mobile-wallet-adapter-protocol": "3.0.2",
     "@solana-mobile/mobile-wallet-adapter-protocol-web3js": "3.0.2",
-    "@solana/pay": "0.2.6",
+    "@solana/pay": "1.2.0",
     "@solana/spl-token": "0.4.15",
     "@solana/web3.js": "1.99.0",
     "@supabase/supabase-js": "^2.116.0",
@@ -52,7 +56,8 @@
     "react-native-svg": "^15.16.1",
     "react-native-url-polyfill": "^4.0.0",
     "react-native-vision-camera": "4.7.3",
-    "tweetnacl": "1.0.3"
+    "tweetnacl": "1.0.3",
+    "bigint-buffer": "npm:@layerzerolabs/bigint-buffer-shim@4.0.24"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
@@ -81,7 +86,8 @@
   "overrides": {
     "@react-native-community/cli-server-api": {
       "body-parser": "2.4.0"
-    }
+    },
+    "bigint-buffer": "$bigint-buffer"
   },
   "engines": {
     "node": ">= 22.11.0"

@@ -11,6 +11,7 @@ import {
   mintTo,
   getMint,
 } from '@solana/spl-token';
+import { PAYMENT_PROGRAM_ADDRESS } from '../src/config/paymentProgram';
 import { USDC_MINT } from '../src/config/solana';
 import type { PaymentIntent } from '../src/types/payment';
 async function main() {
@@ -81,6 +82,7 @@ async function main() {
   const intent: PaymentIntent = {
     version: 1,
     cluster: 'devnet',
+    programId: PAYMENT_PROGRAM_ADDRESS,
     recipient: receiver.publicKey.toBase58(),
     reference: Keypair.generate().publicKey.toBase58(),
     amount: mint ? '1.25' : '0.001',
