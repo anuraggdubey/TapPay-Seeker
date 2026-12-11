@@ -54,6 +54,8 @@ export async function recordTransaction(record: PaymentRecord): Promise<void> {
   if (previous?.status === 'confirmed' && record.status !== 'confirmed') return;
   if (previous?.signature && !record.signature)
     record = { ...record, signature: previous.signature };
+  if (!record.counterpartyUsername && previous?.counterpartyUsername)
+    record = { ...record, counterpartyUsername: previous.counterpartyUsername };
   const next = s.rows.filter(row => row.id !== record.id);
   s.rows = [record, ...next];
   emit();

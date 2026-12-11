@@ -86,6 +86,7 @@ function isTimeout(error: any): boolean {
 
 export async function initNfc(): Promise<boolean> {
   try {
+    if (!await NfcManager.isSupported()) return false;
     await NfcManager.start();
     return true;
   } catch (error) {

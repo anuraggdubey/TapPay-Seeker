@@ -51,7 +51,7 @@ test('money never uses floating point and rounds merchant conversion upward', ()
   assert.equal(fiatToAtomic('100', '83', 6), 1204820n);
 });
 
-import { GENESIS_HASHES } from '../src/config/solana';
+import { GENESIS_HASHES, USDC_MINTS } from '../src/config/solana';
 test('cluster guards compare complete 32-byte genesis hashes, not truncated network identifiers', () => {
   for (const hash of Object.values(GENESIS_HASHES))
     assert.equal(new PublicKey(hash).toBytes().length, 32);
@@ -70,4 +70,35 @@ test('CoinGecko checkout estimate prices USDC at its market price and rounds inp
   assert.equal(estimateSwapInput('1', '0.99', '2', 6), '0.497488');
   assert.throws(() => estimateSwapInput('1', '1', '0', 6));
   assert.throws(() => estimateSwapInput('0', '1', '2', 6));
+});
+
+test('open-amount requests preserve the original receiver flow without accepting malformed explicit amounts', () => {
+  const open = { ...intent, amount: '' };
+  const url = encodePaymentRequest(open);
+  assert.equal(new URLSearchParams(url.split('?')[1]).has('amount'), false);
+  assert.equal(decodePaymentRequest(url)?.amount, '');
+  assert.equal(decodePaymentRequest(url + '&amount='), null);
+  assert.equal(decodePaymentRequest(url + '&amount=0'), null);
+});
+
+test('checkout never mislabels an arbitrary mint as USDC', () => {
+  const base = encodePaymentRequest({ ...intent, amount: '1' });
+  assert.equal(
+    decodePaymentRequest(
+      base + '&spl-token=' + Keypair.generate().publicKey.toBase58(),
+    ),
+    null,
+  );
+  assert.equal(
+    decodePaymentRequest(base + '&spl-token=' + USDC_MINTS.devnet)?.mint,
+    USDC_MINTS.devnet,
+  );
+  assert.equal(
+    decodePaymentRequest(
+      base.replace('amount=1', 'amount=1.0000001') +
+        '&spl-token=' +
+        USDC_MINTS.devnet,
+    ),
+    null,
+  );
 });

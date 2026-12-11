@@ -47,6 +47,7 @@ export interface PaymentPreview {
   inputMint: string | null;
   inputAmount: string;
   inputSymbol: string;
+  counterpartyUsername?: string;
   priceUpdatedAt?: number;
   routeExpiresAt?: number;
 }
@@ -54,7 +55,7 @@ export async function preparePayment(
   intent: PaymentIntent,
   swap?: { mint: string; amount: string },
 ): Promise<PaymentPreview> {
-  if (!decodePaymentRequest(encodePaymentRequest(intent)))
+  if (!intent.amount || !decodePaymentRequest(encodePaymentRequest(intent)))
     throw new Error('Invalid payment request');
   const owner = getWalletSession()?.address;
   if (!owner) throw new Error('Connect a wallet first');
@@ -135,6 +136,7 @@ export async function sendPreparedPayment(
       cluster: CLUSTER,
       direction: 'sent',
       counterparty: intent.recipient,
+      counterpartyUsername: preview.counterpartyUsername,
       amount: intent.amount,
       mint: intent.mint,
       tokenSymbol: getTokenByMint(intent.mint)?.symbol || 'SPL',
@@ -167,10 +169,9 @@ export async function sendPreparedPayment(
             throw new Error(
               'Payment review expired while authorizing wallet. Check History before retrying.',
             );
-          if (
-            (await rpc.getBlockHeight('confirmed')) > built.lastValidBlockHeight
-          )
-            throw new Error('Transaction expired during wallet authorization');
+          // Do not await RPC work after handing Android foreground to the wallet.
+          // Height is checked before association; the wallet's preflight also
+          // rejects an expired blockhash. The review deadline is rechecked here.
         },
       );
       await recordTransaction(record);
@@ -226,6 +227,12 @@ export async function reconcileRecord(
           status: 'confirmed',
           confirmedAt: new Date().toISOString(),
           feeLamports: verified.feeLamports,
+          amount:
+            record.direction === 'received' ? verified.amount : record.amount,
+          counterparty:
+            record.direction === 'received'
+              ? verified.sender
+              : record.counterparty,
         };
     }
   } else {
@@ -238,6 +245,14 @@ export async function reconcileRecord(
       record = {
         ...record,
         signature: found.signature,
+        amount:
+          record.direction === 'received'
+            ? found.payment.amount
+            : record.amount,
+        counterparty:
+          record.direction === 'received'
+            ? found.payment.sender
+            : record.counterparty,
         status: 'confirmed',
         confirmedAt: new Date().toISOString(),
       };
@@ -257,6 +272,14 @@ export async function reconcileRecord(
       record = {
         ...record,
         signature: found.signature,
+        amount:
+          record.direction === 'received'
+            ? found.payment.amount
+            : record.amount,
+        counterparty:
+          record.direction === 'received'
+            ? found.payment.sender
+            : record.counterparty,
         status: 'confirmed',
         confirmedAt: new Date().toISOString(),
       };
@@ -295,7 +318,7 @@ export async function waitForIncomingPayment(
         cluster: CLUSTER,
         direction: 'received',
         counterparty: found.payment.sender,
-        amount: intent.amount,
+        amount: found.payment.amount,
         mint: intent.mint,
         tokenSymbol: getTokenByMint(intent.mint)?.symbol || 'SPL',
         signature: found.signature,
@@ -303,7 +326,7 @@ export async function waitForIncomingPayment(
         status: 'confirmed',
         timestamp: new Date().toISOString(),
         confirmedAt: new Date().toISOString(),
-        intent,
+        intent: { ...intent, amount: found.payment.amount },
         fiatAmount: intent.fiatAmount,
       };
       await recordTransaction(record);

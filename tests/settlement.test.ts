@@ -163,3 +163,60 @@ test('references cannot alias transfer accounts and become writable or signed', 
     /distinct/,
   );
 });
+
+test('open-amount receive verifies and records the actual credited SOL or SPL amount', async () => {
+  const native = fixture([
+    referenceInstruction(
+      SystemProgram.transfer({
+        fromPubkey: payer,
+        toPubkey: recipient,
+        lamports: 1000000000,
+      }),
+      ref.toBase58(),
+    ),
+  ]);
+  assert.equal(
+    (await verifyPayment(native.rpc, 'sig', { ...intent, amount: '' }))?.amount,
+    '1',
+  );
+  native.meta.postBalances.fill(0);
+  assert.equal(
+    await verifyPayment(native.rpc, 'sig', { ...intent, amount: '' }),
+    null,
+  );
+  const token = fixture(
+    [
+      referenceInstruction(
+        createTransferCheckedInstruction(
+          getAssociatedTokenAddressSync(mint, payer),
+          mint,
+          getAssociatedTokenAddressSync(mint, recipient),
+          payer,
+          1000000n,
+          6,
+        ),
+        ref.toBase58(),
+      ),
+    ],
+    true,
+  );
+  assert.equal(
+    (
+      await verifyPayment(token.rpc, 'sig', {
+        ...intent,
+        amount: '',
+        mint: mint.toBase58(),
+      })
+    )?.amount,
+    '1',
+  );
+  token.meta.postTokenBalances[0].uiTokenAmount.amount = '1';
+  assert.equal(
+    await verifyPayment(token.rpc, 'sig', {
+      ...intent,
+      amount: '',
+      mint: mint.toBase58(),
+    }),
+    null,
+  );
+});

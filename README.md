@@ -75,4 +75,20 @@ The migration replaces the earlier chain integration, local signer/recovery path
 
 Use [release signing instructions](docs/RELEASE_SIGNING.md), a protected release keystore and a real HTTPS gateway. CI separates unsigned compilation from protected signing. A debug or throwaway-signed APK is not a production release.
 
-Outstanding submission artifacts are explicitly tracked in [checklist.md](checklist.md): current 2-4 Android screenshots, a public wallet-flow video of at most 3 minutes, an installable signed APK link, public repository visibility and the human-owned submission. Existing images in `docs/screenshots/social` predate the migration and are not proof of this flow.
+Outstanding submission artifacts are explicitly tracked in [checklist.md](checklist.md): a public wallet-flow video of at most 3 minutes, an installable signed APK link, public repository visibility and the human-owned submission. Existing images in `docs/screenshots/social` predate the migration and are not proof of this flow.
+
+## Current Android screenshots
+
+Captured from the restored original app design on the isolated Android emulator. The wallet and transaction examples use devnet only.
+
+| Home | Wallet-signed registration |
+| --- | --- |
+| ![Solana home](docs/screenshots/solana-home.png) | ![Registered account](docs/screenshots/solana-account.png) |
+
+| Payment review | Verified devnet receipt |
+| --- | --- |
+| ![Payment review](docs/screenshots/solana-payment-review.png) | ![Verified receipt](docs/screenshots/solana-receipt.png) |
+
+Live MWA username payment: [0.001 SOL on devnet](https://explorer.solana.com/tx/JMLFNsoeo7w2VZZiCJTLY3mubG6SQ1zM2zh44syKmWY4KzG6x9ohy1Wtp4mCF3umRBdBTgY9nLiFZcYKx7UrgD4?cluster=devnet). Live address and QR receive evidence is recorded in [checklist.md](checklist.md). `npm run test:smoke -- --spl` additionally creates an isolated six-decimal devnet fixture token; it never represents that token as USDC.
+
+Read [security boundaries and review status](docs/SECURITY_REVIEW.md) before production use. Passing tests and devnet transfers are not an independent security audit.

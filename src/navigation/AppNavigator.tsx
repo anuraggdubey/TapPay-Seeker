@@ -29,6 +29,7 @@ import TransactionStatusScreen from '../screens/TransactionStatusScreen';
 import TransactionHistoryScreen from '../screens/TransactionHistoryScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import AccountInfoScreen from '../screens/AccountInfoScreen';
+import PasskeyRecoveryScreen from '../screens/PasskeyRecoveryScreen';
 import AboutScreen from '../screens/AboutScreen';
 import NetworkScreen from '../screens/NetworkScreen';
 import {decodePaymentRequest} from '../utils/apdu';
@@ -49,9 +50,10 @@ export type RootStackParamList = {
   MainTabs: undefined;
   SendTap: undefined;
   ReceiveTap: undefined;
-  SendPayment: {intent?: import('../types/payment').PaymentIntent} | undefined;
+  SendPayment: {intent?: import('../types/payment').PaymentIntent;mode?:'username'|'address'} | undefined;
   TransactionStatus: {recordId: string};
   AccountInfo: undefined;
+  PasskeyRecovery: undefined;
   AboutTapPay: undefined;
   NetworkInfo: undefined;
   History: undefined;
@@ -88,7 +90,7 @@ function FloatingTabBar({state, descriptors, navigation}: BottomTabBarProps) {
   const onSelect = (method: SendMethod) => {
     setSheet(false);
     setTimeout(() => {
-      stackNav.navigate(method === 'nfc' ? 'SendTap' : 'SendPayment');
+      if(method==='nfc')stackNav.navigate('SendTap');else stackNav.navigate('SendPayment',{mode:method});
     }, 120);
   };
 
@@ -231,7 +233,7 @@ export default function AppNavigator() {
   return (
     <NavigationContainer ref={navRef} onReady={openPending} theme={navTheme}>
       <Stack.Navigator
-        // A wallet whose recovery phrase is not yet backed up must finish onboarding first.
+        // Rebuild the navigation stack when the connected wallet changes.
         key={isInitialized ? 'connected' : 'disconnected'}
         initialRouteName={isInitialized ? 'MainTabs' : 'WalletSetup'}
         screenOptions={{
@@ -281,6 +283,7 @@ export default function AppNavigator() {
           component={AccountInfoScreen}
           options={{title: 'Account Info', headerBackTitle: 'Back'}}
         />
+        <Stack.Screen name="PasskeyRecovery" component={PasskeyRecoveryScreen} options={{title:'Wallet Recovery',headerBackTitle:'Back'}} />
         <Stack.Screen
           name="AboutTapPay"
           component={AboutScreen}

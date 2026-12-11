@@ -19,25 +19,42 @@ let session: WalletSession | null = null;
 let epoch = 0;
 let associating = false;
 const listeners = new Set<() => void>();
+let storageWrites: Promise<unknown> = Promise.resolve();
+function serializeStorage<T>(operation: () => Promise<T>): Promise<T> {
+  const result = storageWrites.catch(() => {}).then(operation);
+  storageWrites = result;
+  return result;
+}
 export const subscribeWallet = (listener: () => void): (() => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
 export const getWalletSession = (): WalletSession | null => session;
 const emit = () => listeners.forEach(listener => listener());
-async function persist(value: WalletSession): Promise<void> {
-  const saved = await Keychain.setGenericPassword(
-    'authorization',
-    JSON.stringify(value),
-    {
-      service: SERVICE,
-      accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-      storage: Keychain.STORAGE_TYPE.AES_GCM_NO_AUTH,
-    },
-  );
-  if (!saved) throw new Error('Could not securely store wallet authorization');
-  session = value;
-  emit();
+async function persist(
+  value: WalletSession,
+  generation = epoch,
+): Promise<void> {
+  return serializeStorage(async () => {
+    if (generation !== epoch) throw new Error('Wallet connection changed');
+    const saved = await Keychain.setGenericPassword(
+      'authorization',
+      JSON.stringify(value),
+      {
+        service: SERVICE,
+        accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+        storage: Keychain.STORAGE_TYPE.AES_GCM_NO_AUTH,
+      },
+    );
+    if (!saved)
+      throw new Error('Could not securely store wallet authorization');
+    if (generation !== epoch) {
+      await Keychain.resetGenericPassword({ service: SERVICE });
+      throw new Error('Wallet connection changed');
+    }
+    session = value;
+    emit();
+  });
 }
 export async function restoreAuthorization(): Promise<void> {
   const stored = await Keychain.getGenericPassword({ service: SERVICE });
@@ -106,11 +123,16 @@ async function authorize(
     authToken: authorization.auth_token,
     walletUri: authorization.wallet_uri_base,
   };
-  await persist(value);
   return value;
 }
-export const connectWallet = (): Promise<WalletSession> =>
-  association(wallet => authorize(wallet));
+export async function connectWallet(): Promise<WalletSession> {
+  const generation = epoch;
+  const value = await association(wallet => authorize(wallet));
+  if (generation !== epoch) throw new Error('Wallet connection changed');
+  // Close the wallet association before touching device storage or notifying UI.
+  await persist(value, generation);
+  return value;
+}
 export async function disconnectWallet(): Promise<void> {
   const old = session;
   epoch++;
@@ -121,9 +143,11 @@ export async function disconnectWallet(): Promise<void> {
         wallet.deauthorize({ auth_token: old.authToken }),
       );
   } finally {
-    await Keychain.resetGenericPassword({ service: SERVICE });
-    session = null;
-    emit();
+    await serializeStorage(async () => {
+      await Keychain.resetGenericPassword({ service: SERVICE });
+      session = null;
+      emit();
+    });
   }
 }
 export async function withAuthorizedWallet<T>(
@@ -132,10 +156,17 @@ export async function withAuthorizedWallet<T>(
 ): Promise<T> {
   if (session?.address !== expected)
     throw new Error('Wallet changed. Review the payment again.');
-  return association(async wallet => {
-    await authorize(wallet, expected);
-    return action(wallet);
-  });
+  const generation = epoch;
+  let authorization: WalletSession | undefined;
+  try {
+    return await association(async wallet => {
+      authorization = await authorize(wallet, expected);
+      return action(wallet);
+    });
+  } finally {
+    if (authorization && generation === epoch && session?.address === expected)
+      await persist(authorization, generation);
+  }
 }
 export async function signMessage(
   message: string,
@@ -148,9 +179,14 @@ export async function signMessage(
       addresses: [base64(new PublicKey(expected).toBytes())],
       payloads: [payload],
     });
-    const signature = signed?.slice(0, 64);
+    // MWA sign_messages returns the original payload followed by one signature per address.
+    const signature = signed?.slice(payload.length);
     if (
       !signature ||
+      signature.length !== 64 ||
+      !signed
+        .slice(0, payload.length)
+        .every((value, index) => value === payload[index]) ||
       !nacl.sign.detached.verify(
         payload,
         signature,

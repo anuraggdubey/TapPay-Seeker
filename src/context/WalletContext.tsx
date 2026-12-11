@@ -66,12 +66,14 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     );
   }, []);
   useEffect(() => {
+    let currentAddress: string | null = null;
     const update = () => {
-      generation.current++;
-      setAddress(getWalletSession()?.address || null);
-      setBalance(0n);
-      setUsdc(0n);
-      setUsername(null);
+      const next = getWalletSession()?.address || null;
+      if (next !== currentAddress) {
+        currentAddress = next;
+        generation.current++;
+        setAddress(next);setBalance(0n);setUsdc(0n);setUsername(null);
+      }
       void refresh();
     };
     const unsub = subscribeWallet(update);
