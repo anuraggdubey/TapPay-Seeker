@@ -91,12 +91,7 @@ function txStatus(tx: TransactionRecord): string {
 }
 
 function txSubtitle(tx: TransactionRecord): string {
-  const kind =
-    tx.direction === 'received'
-      ? 'Received'
-      : tx.counterpartyUsername
-      ? 'Sent'
-      : 'Tap payment';
+  const kind = tx.direction === 'received' ? 'Received' : 'Sent';
   const status = txStatus(tx);
   return `${status || kind} · ${shortWhen(tx.timestamp)}`;
 }
@@ -177,7 +172,7 @@ export default function HomeScreen() {
         ? address.slice(0, 1)
         : 'T'
       ).toUpperCase(),
-    [username, address],
+    [username, address]
   );
   const shortAddress = address ? truncateAddress(address, 6, 4) : '—';
   const holder = username ? `@${username}` : shortAddress;
@@ -296,14 +291,16 @@ export default function HomeScreen() {
             tintColor={colors.textMuted}
             colors={[colors.accent]}
           />
-        }>
+        }
+      >
         {/* Greeting row */}
         <FadeInView delay={0} translateY={6}>
           <View style={styles.header}>
             <PressableScale
               onPress={() => navigation.navigate('AccountInfo')}
               accessibilityLabel="Open profile"
-              contentStyle={styles.profile}>
+              contentStyle={styles.profile}
+            >
               <View style={styles.avatar}>
                 <Text style={styles.avatarText}>{initial}</Text>
               </View>
@@ -319,9 +316,10 @@ export default function HomeScreen() {
               contentStyle={styles.roundButton}
               onPress={() => {
                 triggerHaptic.selection();
-                setHidden((v) => !v);
+                setHidden(v => !v);
               }}
-              accessibilityLabel={hidden ? 'Show balance' : 'Hide balance'}>
+              accessibilityLabel={hidden ? 'Show balance' : 'Hide balance'}
+            >
               {hidden ? (
                 <EyeOffIcon size={20} color={colors.text} />
               ) : (
@@ -340,7 +338,8 @@ export default function HomeScreen() {
                 style={styles.amount}
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.6}>
+                minimumFontScale={0.6}
+              >
                 {hidden ? '••••••' : displayUsdc}
               </Text>
               <Text style={styles.unit}>USDC</Text>
@@ -377,14 +376,16 @@ export default function HomeScreen() {
             <PressableScale
               onPress={copyAddress}
               accessibilityLabel="Copy wallet address"
-              contentStyle={styles.chip}>
+              contentStyle={styles.chip}
+            >
               {copied ? (
                 <CheckIcon size={14} color={colors.success} />
               ) : (
                 <CopyIcon size={14} color={colors.textMuted} />
               )}
               <Text
-                style={[styles.chipText, copied && {color: colors.success}]}>
+                style={[styles.chipText, copied && {color: colors.success}]}
+              >
                 {copied ? 'Address copied' : shortAddress}
               </Text>
             </PressableScale>
@@ -394,7 +395,7 @@ export default function HomeScreen() {
         {/* Quick actions */}
         <FadeInView delay={80} translateY={10}>
           <View style={styles.actions}>
-            {actions.map((a) => (
+            {actions.map(a => (
               <PressableScale
                 key={a.key}
                 style={styles.flex}
@@ -403,7 +404,8 @@ export default function HomeScreen() {
                 onPress={() => {
                   triggerHaptic.impactMedium();
                   a.onPress();
-                }}>
+                }}
+              >
                 <View style={[styles.actionIcon, {backgroundColor: a.color}]}>
                   {a.icon}
                 </View>
@@ -468,7 +470,8 @@ export default function HomeScreen() {
               <PressableScale
                 onPress={() => navigation.navigate('History')}
                 hitSlop={10}
-                accessibilityLabel="See all activity">
+                accessibilityLabel="See all activity"
+              >
                 <Text style={styles.link}>See all</Text>
               </PressableScale>
             ) : null}
@@ -487,7 +490,8 @@ export default function HomeScreen() {
                 <PressableScale
                   onPress={() => navigation.navigate('ReceiveTap')}
                   accessibilityLabel="Receive a payment"
-                  contentStyle={styles.emptyButton}>
+                  contentStyle={styles.emptyButton}
+                >
                   <Text style={styles.emptyButtonText}>Receive a payment</Text>
                 </PressableScale>
               </View>
@@ -516,9 +520,11 @@ export default function HomeScreen() {
                           ? 'amount hidden'
                           : `${tx.amount} ${getTxTokenSymbol(tx)}`
                       }`}
-                      contentStyle={styles.row}>
+                      contentStyle={styles.row}
+                    >
                       <View
-                        style={[styles.rowIcon, {backgroundColor: iconColor}]}>
+                        style={[styles.rowIcon, {backgroundColor: iconColor}]}
+                      >
                         {problem ? (
                           <AlertIcon size={20} color="#FFFFFF" />
                         ) : status === 'pending' ? (
@@ -539,7 +545,8 @@ export default function HomeScreen() {
                             status === 'pending' && {color: colors.warning},
                             status === 'failed' && {color: colors.danger},
                           ]}
-                          numberOfLines={1}>
+                          numberOfLines={1}
+                        >
                           {txSubtitle(tx)}
                         </Text>
                       </View>
@@ -549,7 +556,8 @@ export default function HomeScreen() {
                           received && !problem && {color: colors.success},
                           problem && styles.rowAmountMuted,
                         ]}
-                        numberOfLines={1}>
+                        numberOfLines={1}
+                      >
                         {hidden
                           ? HIDDEN
                           : `${received ? '+' : '−'}${tx.amount}`}{' '}
@@ -595,7 +603,8 @@ function AssetRow({
   return (
     <View
       style={styles.row}
-      accessibilityLabel={`${name}, ${amount} ${symbol}`}>
+      accessibilityLabel={`${name}, ${amount} ${symbol}`}
+    >
       <View style={[styles.rowIcon, {backgroundColor: color}]}>
         <Text style={styles.rowGlyph}>{glyph}</Text>
       </View>
@@ -616,7 +625,6 @@ function AssetRow({
     </View>
   );
 }
-
 function createStyles(c: AppColors, isDark: boolean) {
   // Solid surfaces: white cards on soft grey (light), graphite cards on black (dark).
   const surface = isDark ? '#1C1C1E' : '#FFFFFF';

@@ -5,6 +5,7 @@ Fresh project **TapPay-Seeker**, region Mumbai (`ap-south-1`), ref `uedgoapztnat
 ## Deployed functions
 
 - `register-username`: wallet ownership proof authentication, JWT gateway verification off because Ed25519 verification is performed in the handler.
+- `passkey-recovery`: encrypted Solana backup lookup plus wallet-signed upload/deletion; JWT gateway verification off because it verifies its own single-use Ed25519 proofs. Migration `20261211112522_solana_passkey_recovery.sql` is applied. Tables have RLS, no client policies/grants, service-role-only mutation and expiring challenge cleanup. Backups contain PRF-encrypted ciphertext, never plaintext keys or PRF output. `supabase/tests/recovery.sql` verifies permissions and single-use mutation in a rolled-back transaction.
 - `market-gateway`: fixed CoinGecko pricing, token acceptance and mainnet Jupiter route building. JWT verification on. App URL: `https://uedgoapztnatmathfzbf.supabase.co/functions/v1/market-gateway`.
 - `waitlist-signup`, `waitlist-confirm`: preserved CAPTCHA/rate-limited waitlist flows, JWT verification on. They fail closed until their external configuration is supplied.
 

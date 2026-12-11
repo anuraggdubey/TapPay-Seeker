@@ -46,9 +46,9 @@ passed through step-level environment variables (`--ks-pass env:...`), never thr
 On 11 December 2026 the GitHub API rejected required-reviewer protection for
 this private repository with HTTP 422: the billing plan does not support that
 rule. The incomplete environment created by that request was removed; no signing
-secrets were uploaded. Before provisioning a production key, either enable a
-plan that supports protected signing for this private repository or choose a
-secure local signing process with an owner-controlled backup. Do not replace
+secrets were uploaded. The user authorized protected local signing; that identity
+is now provisioned as described below. A portable owner-controlled backup remains
+outstanding. Do not replace
 the required-reviewer gate with an unprotected environment. Repository visibility
 must remain private unless the owner explicitly authorizes a change.
 
@@ -68,6 +68,35 @@ To release: push a tag such as `v1.2.0` (or run the workflow on `main`), approve
 
 ## App links / Digital Asset Links
 
-`web/public/.well-known/assetlinks.json` no longer pins any certificate. The app has no https app
-links or passkeys anymore. If you add app links later, pin the **release** certificate SHA-256
-(`keytool -list -v -keystore tappay-release.jks`) and the Play App Signing certificate, never the debug one.
+The stable passkey relying party is `tappay-seeker.vercel.app`. Its live HTTPS
+`/.well-known/assetlinks.json` pins package `com.tappay` to the protected local
+release certificate, SHA-256:
+
+`E5:D9:EE:77:2D:99:E0:58:33:80:B1:68:B8:ED:78:87:53:9C:AD:4D:85:45:79:6C:17:68:77:47:F9:06:AC:FF`
+
+PR #7 published this public association after all checks passed. The production
+endpoint returned HTTP 200, JSON, without a redirect. Debug/throwaway certificates
+are deliberately absent. Credential-provider acceptance still needs a native test.
+Keep the Vercel project/domain under owner control; renaming it can strand recovery
+credentials. Changing to Play App Signing later requires adding its real certificate.
+
+## Protected local signing on this Windows account
+
+`scripts/sign-android-release.ps1` created `.secrets/release-signing/tappay-release.p12`
+with RSA-4096 and a random password protected by current-user Windows DPAPI.
+The private directory permits only this Windows user and SYSTEM. These files are
+ignored, and no signing secrets were uploaded to GitHub. Never run `-Initialize`
+again for this identity. DPAPI is tied to this Windows account: merely copying
+`password.dpapi` is not a portable backup. Before distribution, the owner must
+securely back up the keystore and recoverable password in an independent encrypted
+vault and test restoration. No portable backup has been confirmed.
+
+```powershell
+.\android\gradlew.bat -p android :app:assembleRelease -PtappayUnsignedRelease --max-workers=2
+.\scripts\sign-android-release.ps1
+```
+
+The script aligns, signs and verifies `.scratchpad/tappay-devnet-wallet.apk`, using
+password environment variables only for the signing subprocesses. Public certificate
+and artifact hashes are written to `.scratchpad/signing-public.json`. Signing the
+devnet APK does not imply production readiness or an independent security audit.

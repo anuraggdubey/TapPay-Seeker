@@ -55,7 +55,7 @@ const KEYS = [
 ] as const;
 const formatSol = (value: bigint) => `${formatAtomic(value, 9)} SOL`;
 const SUPPORTED_TOKENS = Object.fromEntries(
-  TOKENS.map((token) => [token.symbol, token]),
+  TOKENS.map(token => [token.symbol, token])
 );
 type Recipient = {
   receiverAddress: string;
@@ -113,7 +113,7 @@ export default function SendTapScreen({navigation}: Props) {
         scanEpoch.current++;
         void cancelNfcRead();
       };
-    }, []),
+    }, [])
   );
   useEffect(() => {
     const expiry = pendingRecipient?.intent.expiresAt;
@@ -125,7 +125,8 @@ export default function SendTapScreen({navigation}: Props) {
     return () => clearInterval(timer);
   }, [pendingRecipient]);
   const closeQr = useCallback(() => setQrVisible(false), []);
-  const acceptIntent = async (request: PaymentIntent) => {
+  const acceptIntent = async (request: PaymentIntent, method: 'nfc' | 'qr') => {
+    request = {...request, paymentMethod: method};
     if (
       (CLUSTER === 'mainnet-beta' && request.mint === USDC_MINT.toBase58()) ||
       (!request.amount && !amount)
@@ -155,12 +156,12 @@ export default function SendTapScreen({navigation}: Props) {
       setConfirmVisible(true);
       triggerHaptic.impactMedium();
       void reverseResolveAddress(intent.recipient)
-        .then((name) => {
+        .then(name => {
           if (live.current && name)
-            setPendingRecipient((current) =>
+            setPendingRecipient(current =>
               current?.intent.reference === intent.reference
                 ? {...current, receiverUsername: name}
-                : current,
+                : current
             );
         })
         .catch(() => {});
@@ -175,7 +176,7 @@ export default function SendTapScreen({navigation}: Props) {
   };
   const readQr = (intent: PaymentIntent) => {
     setQrVisible(false);
-    void acceptIntent(intent);
+    void acceptIntent(intent, 'qr');
   };
   const scanNfc = async () => {
     if (loading || confirming) return;
@@ -193,7 +194,7 @@ export default function SendTapScreen({navigation}: Props) {
       setPhase('reading');
       setScanHint(null);
       const response = await readReceiverAddress({
-        onHint: (hint) => {
+        onHint: hint => {
           if (live.current) setScanHint(hint);
         },
       });
@@ -205,9 +206,9 @@ export default function SendTapScreen({navigation}: Props) {
       }
       if (response.status !== 'SUCCESS' || !response.intent)
         throw new Error(
-          response.errorMessage || 'No valid payment request found',
+          response.errorMessage || 'No valid payment request found'
         );
-      await acceptIntent(response.intent);
+      await acceptIntent(response.intent, 'nfc');
     } catch (error) {
       if (live.current) {
         setPhase('idle');
@@ -234,7 +235,7 @@ export default function SendTapScreen({navigation}: Props) {
           },
         },
         {text: 'Cancel', style: 'cancel'},
-      ],
+      ]
     );
   const handleCancel = () => {
     if (confirming) return;
@@ -262,16 +263,19 @@ export default function SendTapScreen({navigation}: Props) {
         });
       if (live.current) {
         setConfirmVisible(false);
-        navigation.replace('TransactionStatus', {recordId: row.id});
+        navigation.replace('TransactionStatus', {
+          recordId: row.id,
+          celebrate: true,
+        });
       }
     } catch (error) {
       if (live.current) {
         setConfirmVisible(false);
         const row = address
           ? getTransactionHistory(address).find(
-              (item) =>
+              item =>
                 item.reference === preview.intent.reference &&
-                item.direction === 'sent',
+                item.direction === 'sent'
             )
           : undefined;
         if (row) navigation.replace('TransactionStatus', {recordId: row.id});
@@ -304,7 +308,7 @@ export default function SendTapScreen({navigation}: Props) {
     triggerHaptic.selection();
     setEstimatedFee(null);
     setTapReadyArmed(false);
-    setAmount((current) => {
+    setAmount(current => {
       if (key === '⌫') return current.slice(0, -1);
       if (key === '.')
         return current.includes('.') ? current : current ? current + '.' : '0.';
@@ -364,7 +368,8 @@ export default function SendTapScreen({navigation}: Props) {
               <TouchableOpacity
                 style={styles.cancelLink}
                 onPress={handleCancel}
-                activeOpacity={0.7}>
+                activeOpacity={0.7}
+              >
                 <Text style={styles.cancelLinkText}>Cancel</Text>
               </TouchableOpacity>
             ) : null
@@ -403,14 +408,16 @@ export default function SendTapScreen({navigation}: Props) {
       style={[
         styles.payRoot,
         {paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12},
-      ]}>
+      ]}
+    >
       <AmbientBackground />
       <PaymentQrScanner visible={qrVisible} onClose={closeQr} onRead={readQr} />
       <View style={styles.payHeader}>
         <TouchableOpacity
           style={styles.closeBtn}
           onPress={() => navigation.goBack()}
-          activeOpacity={0.8}>
+          activeOpacity={0.8}
+        >
           <CrossIcon size={16} color={colors.text} />
         </TouchableOpacity>
 
@@ -450,12 +457,14 @@ export default function SendTapScreen({navigation}: Props) {
                 tapReadyArmed
                   ? 'Disarm Tap-Ready session'
                   : 'Pre-arm Tap-Ready session'
-              }>
+              }
+            >
               <Text
                 style={[
                   styles.tapReadyPillText,
                   tapReadyArmed && styles.tapReadyPillTextArmed,
-                ]}>
+                ]}
+              >
                 {tapReadyArmed ? 'Tap-Ready Armed' : 'Arm Tap-Ready'}
               </Text>
             </TouchableOpacity>
@@ -464,15 +473,16 @@ export default function SendTapScreen({navigation}: Props) {
       </View>
 
       <View style={styles.keypad}>
-        {KEYS.map((row) => (
+        {KEYS.map(row => (
           <View key={row.join('-')} style={styles.keypadRow}>
-            {row.map((key) => (
+            {row.map(key => (
               <PressableScale
                 key={key}
                 style={styles.key}
                 contentStyle={styles.keyInner}
                 onPress={() => onKeyPress(key)}
-                scaleTo={0.92}>
+                scaleTo={0.92}
+              >
                 <Text style={styles.keyText}>{key}</Text>
               </PressableScale>
             ))}
@@ -484,7 +494,8 @@ export default function SendTapScreen({navigation}: Props) {
         style={[styles.payButton, !canPay && styles.payButtonDisabled]}
         contentStyle={styles.payButtonInner}
         onPress={handleArm}
-        disabled={!canPay}>
+        disabled={!canPay}
+      >
         {loading ? (
           <ActivityIndicator color={colors.background} />
         ) : (
@@ -496,7 +507,8 @@ export default function SendTapScreen({navigation}: Props) {
         style={styles.scanRequestBtn}
         onPress={handleScanRequest}
         disabled={loading}
-        activeOpacity={0.7}>
+        activeOpacity={0.7}
+      >
         <Text style={styles.scanRequestBtnText}>Scan Payment Request</Text>
       </TouchableOpacity>
 
@@ -521,7 +533,6 @@ export default function SendTapScreen({navigation}: Props) {
     </View>
   );
 }
-
 function createStyles(colors: AppColors, isDark: boolean) {
   const rim = isDark ? 'rgba(255,255,255,0.18)' : colors.border;
   return StyleSheet.create({

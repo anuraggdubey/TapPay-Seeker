@@ -1,6 +1,7 @@
-import type { SolanaCluster } from '../config/solana';
+import type {SolanaCluster} from '../config/solana';
 
 export interface PaymentIntent {
+  paymentMethod?: 'nfc' | 'qr' | 'username' | 'address';
   version: 1;
   programId?: string;
   cluster: SolanaCluster;
@@ -14,6 +15,14 @@ export interface PaymentIntent {
 }
 export type PaymentStatus = 'pending' | 'confirmed' | 'failed' | 'expired';
 export interface PaymentRecord {
+  origin?: 'tappay' | 'chain';
+  paymentMethod?:
+    | PaymentIntent['paymentMethod']
+    | 'wallet-transfer'
+    | 'unknown';
+  counterpartyKind?: 'wallet' | 'token-account' | 'multiple' | 'mint-authority';
+  relatedAddresses?: string[];
+  counterpartyUsernameSource?: 'payment' | 'current';
   id: string;
   walletAddress: string;
   cluster: SolanaCluster;
@@ -30,7 +39,7 @@ export interface PaymentRecord {
   timestamp: string;
   confirmedAt?: string;
   lastValidBlockHeight?: number;
-  intent: PaymentIntent;
+  intent?: PaymentIntent;
   inputAmount?: string;
   inputMint?: string | null;
   fiatAmount?: string;

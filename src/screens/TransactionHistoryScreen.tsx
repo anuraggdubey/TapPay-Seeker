@@ -29,6 +29,7 @@ import {reconcilePendingTransactions} from '../services/txReconcile';
 import {triggerHaptic} from '../utils/haptics';
 import {truncateAddress} from '../utils/format';
 import {groupByDay} from '../utils/historyGroups';
+import {paymentMethodLabel} from '../utils/paymentPresentation';
 import {useWallet} from '../context/WalletContext';
 import {useTheme} from '../context/ThemeContext';
 import AmbientBackground from '../components/AmbientBackground';
@@ -51,6 +52,12 @@ function timeOf(iso: string): string {
     : d.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
 }
 
+function syncMessage(error: unknown): string {
+  return /429|too many requests|rate.limit/i.test(String((error as Error)?.message || error))
+    ? 'History sync is rate limited. Try refreshing again in a minute.'
+    : 'Unable to finish syncing activity. Check your connection and try again.';
+}
+
 export default function TransactionHistoryScreen() {
   const insets = useSafeAreaInsets();
   const {address} = useWallet();
@@ -59,6 +66,7 @@ export default function TransactionHistoryScreen() {
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [history, setHistory] = useState<TransactionRecord[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [syncError, setSyncError] = useState('');
   const [filter, setFilter] = useState<FilterTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -74,9 +82,10 @@ export default function TransactionHistoryScreen() {
     initHistory(address)
       .then(() => {
         loadHistory();
-        reconcilePendingTransactions(address);
+        return reconcilePendingTransactions(address);
       })
-      .catch(() => {});
+      .then(() => setSyncError(''))
+      .catch(error => setSyncError(syncMessage(error)));
     const unsubscribe = subscribeHistory(() => loadHistory());
     return () => unsubscribe();
   }, [address, loadHistory]);
@@ -85,10 +94,12 @@ export default function TransactionHistoryScreen() {
     triggerHaptic.impactMedium();
     setRefreshing(true);
     try {
-      if (address) await reconcilePendingTransactions(address);
+      if (address) await reconcilePendingTransactions(address, true);
       loadHistory();
+      setSyncError('');
     } catch (error) {
-      Alert.alert('History refresh unavailable', (error as Error).message);
+      setSyncError(syncMessage(error));
+      Alert.alert('History refresh unavailable', syncMessage(error));
     } finally {
       setRefreshing(false);
     }
@@ -97,7 +108,7 @@ export default function TransactionHistoryScreen() {
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredHistory = useMemo(
     () =>
-      history.filter((tx) => {
+      history.filter(tx => {
         if (filter === 'sent' && tx.direction !== 'sent') {
           return false;
         }
@@ -115,13 +126,14 @@ export default function TransactionHistoryScreen() {
           tx.status,
           tx.amount,
           getTxTokenSymbol(tx),
-        ].some((value) => value.toLowerCase().includes(normalizedQuery));
+          paymentMethodLabel(tx),
+        ].some(value => value.toLowerCase().includes(normalizedQuery));
       }),
-    [history, filter, normalizedQuery],
+    [history, filter, normalizedQuery]
   );
   const sections = useMemo(
     () => groupByDay(filteredHistory),
-    [filteredHistory],
+    [filteredHistory]
   );
 
   const openTx = (item: TransactionRecord) => {
@@ -165,20 +177,23 @@ export default function TransactionHistoryScreen() {
         accessibilityLabel={`${
           isSent ? 'Sent to' : 'Received from'
         } ${counterparty}, ${item.amount} ${getTxTokenSymbol(item)}`}
-        onPress={() => openTx(item)}>
+        onPress={() => openTx(item)}
+      >
         <View
           style={[
             styles.row,
             first && styles.rowFirst,
             last && styles.rowLast,
             !first && styles.rowDivider,
-          ]}>
+          ]}
+        >
           <View style={styles.icon}>
             <Text
               style={[
                 styles.iconText,
                 {color: isSent ? colors.text : colors.success},
-              ]}>
+              ]}
+            >
               {isSent ? '↑' : '↓'}
             </Text>
           </View>
@@ -188,6 +203,8 @@ export default function TransactionHistoryScreen() {
             </Text>
             <Text style={[styles.sub, {color: statusColor}]} numberOfLines={1}>
               {isSent ? 'Sent' : 'Received'} · {timeOf(item.timestamp)}
+              {' · '}
+              {paymentMethodLabel(item)}
               {statusLabel}
             </Text>
           </View>
@@ -196,7 +213,8 @@ export default function TransactionHistoryScreen() {
               styles.amount,
               !isSent && {color: colors.success},
               (item.status === 'failed' || notSent) && styles.amountFailed,
-            ]}>
+            ]}
+          >
             {isSent ? '−' : '+'}
             {item.amount} {getTxTokenSymbol(item)}
           </Text>
@@ -228,13 +246,14 @@ export default function TransactionHistoryScreen() {
             <PressableScale
               onPress={() => setSearchQuery('')}
               accessibilityLabel="Clear search"
-              hitSlop={10}>
+              hitSlop={10}
+            >
               <Text style={styles.clear}>×</Text>
             </PressableScale>
           )}
         </View>
         <View style={styles.segment}>
-          {FILTERS.map((f) => (
+          {FILTERS.map(f => (
             <PressableScale
               key={f.key}
               style={[
@@ -245,18 +264,29 @@ export default function TransactionHistoryScreen() {
               onPress={() => {
                 triggerHaptic.selection();
                 setFilter(f.key);
-              }}>
+              }}
+            >
               <Text
                 style={[
                   styles.segmentText,
                   filter === f.key && styles.segmentTextActive,
-                ]}>
+                ]}
+              >
                 {f.label}
               </Text>
             </PressableScale>
           ))}
         </View>
       </View>
+
+      {!!syncError && (
+        <Text
+          accessibilityRole="alert"
+          style={[styles.emptyHint, {color: colors.warning}]}
+        >
+          {syncError} Your saved history is preserved.
+        </Text>
+      )}
 
       {sections.length === 0 ? (
         <View style={styles.empty}>
@@ -275,7 +305,9 @@ export default function TransactionHistoryScreen() {
           <Text style={styles.emptyHint}>
             {normalizedQuery
               ? 'Try a different name, address or transaction hash.'
-              : 'Your payments will appear here.'}
+              : syncError
+              ? 'Pull to refresh when your connection is available.'
+              : 'Payments and deposits appear here. Pull to refresh and load older activity.'}
           </Text>
         </View>
       ) : (
@@ -285,13 +317,26 @@ export default function TransactionHistoryScreen() {
           renderSectionHeader={({section}) => (
             <Text style={styles.sectionTitle}>{section.title}</Text>
           )}
-          keyExtractor={(item) => item.id}
+          keyExtractor={item => item.id}
           contentContainerStyle={[
             styles.list,
             {paddingBottom: insets.bottom + 120},
           ]}
           showsVerticalScrollIndicator={false}
           stickySectionHeadersEnabled={false}
+          ListFooterComponent={
+            <PressableScale
+              onPress={() => void onRefresh()}
+              disabled={refreshing}
+              accessibilityLabel="Load older activity"
+            >
+              <Text style={styles.emptyHint}>
+                {refreshing
+                  ? 'Refreshing activity…'
+                  : 'Refresh and load older activity'}
+              </Text>
+            </PressableScale>
+          }
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -305,7 +350,6 @@ export default function TransactionHistoryScreen() {
     </View>
   );
 }
-
 function createStyles(c: AppColors, isDark: boolean) {
   const glass = isDark ? 'rgba(255,255,255,0.08)' : c.surfaceSolid;
   const rim = isDark ? 'rgba(255,255,255,0.18)' : c.border;

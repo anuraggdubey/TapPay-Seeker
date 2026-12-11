@@ -4,7 +4,12 @@ Updated 11 December 2026. Current implementation; acceptance is in checklist.md.
 1. Scope and architecture
 - Native bare React Native Android app; web/ is the marketing site.
 - Solana devnet only. The app rejects mainnet configuration.
-- MWA wallet approval; TapPay does not generate/import wallet private keys.
+- User-approved embedded Solana wallet creation/import with authenticated native
+  key storage; optional external MWA approval remains supported.
+- English BIP39 and 64-byte Solana base58/JSON imports, exact derived-address
+  confirmation, PRF-encrypted passkey backup on tappay-seeker.vercel.app.
+- Logout preserves account/cluster history. Recover ordinary SOL/SPL deposits
+  progressively as well as program receipts; label sender/receiver and method.
 - Deployed Anchor SOL/classic SPL payments with permanent payer/reference receipts.
 - CoinGecko runs behind the hosted HTTPS gateway or optional Rust backend.
 - Mainnet/Jupiter execution is deferred. No Jupiter key is needed for devnet.

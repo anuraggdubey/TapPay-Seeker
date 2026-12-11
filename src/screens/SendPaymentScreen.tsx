@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useMemo} from 'react';
+import React, {useState, useEffect, useMemo, useRef} from 'react';
 import {
   View,
   Text,
@@ -17,7 +17,10 @@ import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {useWallet} from '../context/WalletContext';
 import {useTheme} from '../context/ThemeContext';
 import {RootStackParamList} from '../navigation/AppNavigator';
-import {resolveUsernameDetails} from '../services/registry';
+import {
+  resolveUsernameDetails,
+  reverseResolveAddress,
+} from '../services/registry';
 import {
   validateAmount,
   validateUsername,
@@ -68,6 +71,13 @@ export default function SendPaymentScreen({navigation}: Props) {
   const [resolvedAddress, setResolvedAddress] = useState<string | null>(null),
     [resolvedUsername, setResolvedUsername] = useState<string | null>(null),
     [searching, setSearching] = useState(false);
+  const searchEpoch = useRef(0);
+  useEffect(
+    () => () => {
+      searchEpoch.current++;
+    },
+    []
+  );
   const [amount, setAmount] = useState(''),
     [selectedToken, setSelectedToken] = useState('USDC'),
     [sending, setSending] = useState(false),
@@ -77,7 +87,7 @@ export default function SendPaymentScreen({navigation}: Props) {
     [preview, setPreview] = useState<PaymentPreview | null>(null),
     [requestIntent, setRequestIntent] = useState<PaymentIntent | null>(null);
   const [fundingIntent, setFundingIntent] = useState<PaymentIntent | null>(
-    null,
+    null
   );
   const balanceCheckData = preview
     ? {
@@ -91,6 +101,8 @@ export default function SendPaymentScreen({navigation}: Props) {
     navigation.setOptions({headerShown: isPayTab ? false : !resolvedAddress});
   }, [navigation, resolvedAddress, isPayTab]);
   useEffect(() => {
+    searchEpoch.current++;
+    setSearching(false);
     const requestedMode = (route.params as {mode?: PayMode} | undefined)?.mode;
     if (requestedMode) {
       setMode(requestedMode);
@@ -115,6 +127,8 @@ export default function SendPaymentScreen({navigation}: Props) {
     }
   }, [route.params]);
   const switchMode = (value: PayMode) => {
+    searchEpoch.current++;
+    setSearching(false);
     triggerHaptic.selection();
     setMode(value);
     setResolvedAddress(null);
@@ -127,6 +141,8 @@ export default function SendPaymentScreen({navigation}: Props) {
     setEstimatedFee(null);
   };
   const clearResolved = () => {
+    searchEpoch.current++;
+    setSearching(false);
     setResolvedAddress(null);
     setResolvedUsername(null);
     setAmount('');
@@ -142,20 +158,25 @@ export default function SendPaymentScreen({navigation}: Props) {
       return;
     }
     setSearching(true);
+    const generation = ++searchEpoch.current;
     try {
       const result = await resolveUsernameDetails(value);
+      if (generation !== searchEpoch.current) return;
       if (!result)
         throw new Error(
-          'This username is not registered on the configured Solana network.',
+          'This username is not registered on the configured Solana network.'
         );
+      const registeredName = await reverseResolveAddress(result.address);
+      if (generation !== searchEpoch.current) return;
       setResolvedAddress(result.address);
-      setResolvedUsername(value);
+      setResolvedUsername(registeredName || value);
       setAmount('');
       triggerHaptic.notificationSuccess();
     } catch (error) {
-      Alert.alert('Username lookup', (error as Error).message);
+      if (generation === searchEpoch.current)
+        Alert.alert('Username lookup', (error as Error).message);
     } finally {
-      setSearching(false);
+      if (generation === searchEpoch.current) setSearching(false);
     }
   };
   const handleValidateAddress = () => {
@@ -165,7 +186,7 @@ export default function SendPaymentScreen({navigation}: Props) {
       if (!request) {
         Alert.alert(
           'Invalid request',
-          'The payment request is malformed, expired or for another network.',
+          'The payment request is malformed, expired or for another network.'
         );
         return;
       }
@@ -190,7 +211,7 @@ export default function SendPaymentScreen({navigation}: Props) {
     triggerHaptic.selection();
     setPreview(null);
     setEstimatedFee(null);
-    setAmount((current) => {
+    setAmount(current => {
       if (key === '⌫') return current.slice(0, -1);
       if (key === '.')
         return current.includes('.') ? current : current ? current + '.' : '0.';
@@ -224,20 +245,26 @@ export default function SendPaymentScreen({navigation}: Props) {
           requireFreshPrices(prices);
           paymentAmount = formatAtomic(
             fiatToAtomic(amount, prices['usd-coin'].inr, 6),
-            6,
+            6
           );
         }
         intent = createIntent(
           resolvedAddress,
           paymentAmount,
           selectedToken === 'SOL' ? null : USDC_MINT.toBase58(),
-          inr ? amount : undefined,
+          inr ? amount : undefined
         );
       }
       if (CLUSTER === 'mainnet-beta' && intent.mint === USDC_MINT.toBase58()) {
         setFundingIntent(intent);
         return;
       }
+      intent = {
+        ...intent,
+        paymentMethod:
+          intent.paymentMethod ||
+          (requestIntent ? 'qr' : resolvedUsername ? 'username' : 'address'),
+      };
       const built = await preparePayment(intent);
       acceptPreview(built);
     } catch (error) {
@@ -260,14 +287,17 @@ export default function SendPaymentScreen({navigation}: Props) {
           counterpartyUsername: resolvedUsername,
         });
       setConfirmModalVisible(false);
-      navigation.navigate('TransactionStatus', {recordId: record.id});
+      navigation.navigate('TransactionStatus', {
+        recordId: record.id,
+        celebrate: true,
+      });
       setPreview(null);
       setAmount('');
     } catch (error) {
       setConfirmModalVisible(false);
       Alert.alert(
         'Payment status',
-        (error as Error).message + ' Check History before retrying.',
+        (error as Error).message + ' Check History before retrying.'
       );
     } finally {
       setSending(false);
@@ -281,7 +311,7 @@ export default function SendPaymentScreen({navigation}: Props) {
   const canPay =
     validateAmount(
       amount,
-      selectedToken === 'SOL' ? 9 : selectedToken === 'INR' ? 2 : 6,
+      selectedToken === 'SOL' ? 9 : selectedToken === 'INR' ? 2 : 6
     ).valid && !sending;
 
   // Cash App-style amount entry (same pattern as NFC SendTap)
@@ -293,13 +323,15 @@ export default function SendPaymentScreen({navigation}: Props) {
         style={[
           styles.payRoot,
           {paddingTop: insets.top + 8, paddingBottom: amountBottomPad},
-        ]}>
+        ]}
+      >
         <AmbientBackground />
         <View style={styles.payHeader}>
           <TouchableOpacity
             style={styles.closeBtn}
             onPress={clearResolved}
-            activeOpacity={0.8}>
+            activeOpacity={0.8}
+          >
             <CrossIcon size={16} color={colors.text} />
           </TouchableOpacity>
 
@@ -325,7 +357,7 @@ export default function SendPaymentScreen({navigation}: Props) {
             {displayAmount}
           </Text>
           <View style={styles.currencyRow}>
-            {availableTokens.map((t) => (
+            {availableTokens.map(t => (
               <TouchableOpacity
                 key={t.symbol}
                 onPress={() => {
@@ -338,12 +370,14 @@ export default function SendPaymentScreen({navigation}: Props) {
                 style={[
                   styles.tokenPill,
                   selectedToken === t.symbol && styles.tokenPillActive,
-                ]}>
+                ]}
+              >
                 <Text
                   style={[
                     styles.tokenPillText,
                     selectedToken === t.symbol && styles.tokenPillTextActive,
-                  ]}>
+                  ]}
+                >
                   {t.symbol}
                 </Text>
               </TouchableOpacity>
@@ -351,7 +385,7 @@ export default function SendPaymentScreen({navigation}: Props) {
             {estimatedFeeLamports !== null &&
               validateAmount(
                 amount,
-                selectedToken === 'SOL' ? 9 : selectedToken === 'INR' ? 2 : 6,
+                selectedToken === 'SOL' ? 9 : selectedToken === 'INR' ? 2 : 6
               ).valid && (
                 <Text style={styles.gasHint}>
                   Fee ~{formatAtomic(estimatedFeeLamports, 9)}
@@ -364,14 +398,15 @@ export default function SendPaymentScreen({navigation}: Props) {
         </View>
 
         <View style={styles.keypad}>
-          {KEYS.map((row) => (
+          {KEYS.map(row => (
             <View key={row.join('-')} style={styles.keypadRow}>
-              {row.map((key) => (
+              {row.map(key => (
                 <TouchableOpacity
                   key={key}
                   style={styles.key}
                   onPress={() => onKeyPress(key)}
-                  activeOpacity={0.55}>
+                  activeOpacity={0.55}
+                >
                   <Text style={styles.keyText}>{key}</Text>
                 </TouchableOpacity>
               ))}
@@ -383,7 +418,8 @@ export default function SendPaymentScreen({navigation}: Props) {
           style={[styles.payButton, !canPay && styles.payButtonDisabled]}
           onPress={handleInitiateSend}
           disabled={!canPay}
-          activeOpacity={0.85}>
+          activeOpacity={0.85}
+        >
           {sending ? (
             <ActivityIndicator color={colors.background} />
           ) : (
@@ -394,7 +430,7 @@ export default function SendPaymentScreen({navigation}: Props) {
         <SwapFundingModal
           intent={fundingIntent}
           onClose={() => setFundingIntent(null)}
-          onPrepared={(result) => {
+          onPrepared={result => {
             setFundingIntent(null);
             acceptPreview(result);
           }}
@@ -410,7 +446,7 @@ export default function SendPaymentScreen({navigation}: Props) {
               preview
                 ? parseAtomic(
                     preview.intent.amount,
-                    preview.intent.mint ? 6 : 9,
+                    preview.intent.mint ? 6 : 9
                   )
                 : 0n
             }
@@ -456,7 +492,8 @@ export default function SendPaymentScreen({navigation}: Props) {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
       <AmbientBackground />
       <ScrollView
         style={styles.scrollView}
@@ -468,7 +505,8 @@ export default function SendPaymentScreen({navigation}: Props) {
           },
         ]}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled">
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.header}>
           <Text style={styles.pageTitle}>Send</Text>
           <Text style={styles.pageSubtitle}>
@@ -483,24 +521,28 @@ export default function SendPaymentScreen({navigation}: Props) {
               mode === 'username' && styles.modeTabActive,
             ]}
             onPress={() => switchMode('username')}
-            activeOpacity={0.7}>
+            activeOpacity={0.7}
+          >
             <Text
               style={[
                 styles.modeTabText,
                 mode === 'username' && styles.modeTabTextActive,
-              ]}>
+              ]}
+            >
               @Username
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.modeTab, mode === 'address' && styles.modeTabActive]}
             onPress={() => switchMode('address')}
-            activeOpacity={0.7}>
+            activeOpacity={0.7}
+          >
             <Text
               style={[
                 styles.modeTabText,
                 mode === 'address' && styles.modeTabTextActive,
-              ]}>
+              ]}
+            >
               Address
             </Text>
           </TouchableOpacity>
@@ -517,7 +559,9 @@ export default function SendPaymentScreen({navigation}: Props) {
               placeholder="Enter username"
               placeholderTextColor={colors.textSubtle}
               value={usernameInput}
-              onChangeText={(text) => {
+              onChangeText={text => {
+                searchEpoch.current++;
+                setSearching(false);
                 setUsernameInput(text);
                 setResolvedAddress(null);
                 setResolvedUsername(null);
@@ -530,7 +574,8 @@ export default function SendPaymentScreen({navigation}: Props) {
               style={styles.searchBtn}
               onPress={handleSearchUsername}
               disabled={searching}
-              activeOpacity={0.7}>
+              activeOpacity={0.7}
+            >
               {searching ? (
                 <ActivityIndicator color={colors.background} size="small" />
               ) : (
@@ -548,7 +593,7 @@ export default function SendPaymentScreen({navigation}: Props) {
               placeholder="Enter wallet address"
               placeholderTextColor={colors.textSubtle}
               value={addressInput}
-              onChangeText={(text) => {
+              onChangeText={text => {
                 setAddressInput(text);
                 setResolvedAddress(null);
               }}
@@ -560,7 +605,8 @@ export default function SendPaymentScreen({navigation}: Props) {
               style={styles.searchBtn}
               onPress={handleValidateAddress}
               disabled={searching}
-              activeOpacity={0.7}>
+              activeOpacity={0.7}
+            >
               <Text style={styles.searchBtnText}>Verify</Text>
             </TouchableOpacity>
           </View>
@@ -569,7 +615,6 @@ export default function SendPaymentScreen({navigation}: Props) {
     </KeyboardAvoidingView>
   );
 }
-
 function createStyles(colors: AppColors, isDark: boolean) {
   const glass = isDark ? 'rgba(255,255,255,0.08)' : colors.surfaceSolid;
   const glassStrong = isDark ? 'rgba(255,255,255,0.16)' : colors.surfaceSolid;

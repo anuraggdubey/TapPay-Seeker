@@ -5,15 +5,18 @@
  */
 
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {View, Text, StyleSheet, Linking, Alert} from 'react-native';
 import {
-  View,
-  Text,
-  StyleSheet,
-  Linking,
-  Alert,
-} from 'react-native';
-import {NavigationContainer, DefaultTheme, DarkTheme, useNavigation, useNavigationContainerRef} from '@react-navigation/native';
-import {createNativeStackNavigator, NativeStackNavigationProp} from '@react-navigation/native-stack';
+  NavigationContainer,
+  DefaultTheme,
+  DarkTheme,
+  useNavigation,
+  useNavigationContainerRef,
+} from '@react-navigation/native';
+import {
+  createNativeStackNavigator,
+  NativeStackNavigationProp,
+} from '@react-navigation/native-stack';
 import {
   createBottomTabNavigator,
   BottomTabBarProps,
@@ -36,7 +39,12 @@ import {decodePaymentRequest} from '../utils/apdu';
 import type {PaymentIntent} from '../types/payment';
 import {useWallet} from '../context/WalletContext';
 import {useTheme} from '../context/ThemeContext';
-import {HomeIcon, PayIcon, HistoryIcon, SettingsIcon} from '../components/AppIcons';
+import {
+  HomeIcon,
+  PayIcon,
+  HistoryIcon,
+  SettingsIcon,
+} from '../components/AppIcons';
 import TapFab from '../components/TapFab';
 import GlassSurface from '../components/GlassSurface';
 import SendMethodSheet, {SendMethod} from '../components/SendMethodSheet';
@@ -50,8 +58,13 @@ export type RootStackParamList = {
   MainTabs: undefined;
   SendTap: undefined;
   ReceiveTap: undefined;
-  SendPayment: {intent?: import('../types/payment').PaymentIntent;mode?:'username'|'address'} | undefined;
-  TransactionStatus: {recordId: string};
+  SendPayment:
+    | {
+        intent?: import('../types/payment').PaymentIntent;
+        mode?: 'username' | 'address';
+      }
+    | undefined;
+  TransactionStatus: {recordId: string; celebrate?: boolean};
   AccountInfo: undefined;
   PasskeyRecovery: undefined;
   AboutTapPay: undefined;
@@ -77,11 +90,9 @@ const Tab = createBottomTabNavigator<TabParamList>();
 function FloatingTabBar({state, descriptors, navigation}: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const {colors} = useTheme();
-  const styles = useMemo(
-    () => createTabStyles(colors),
-    [colors],
-  );
-  const stackNav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const styles = useMemo(() => createTabStyles(colors), [colors]);
+  const stackNav =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [sheet, setSheet] = useState(false);
   const bottomOffset = Math.max(insets.bottom, 12) + 8;
   // Layout: Home, History, [Tap], Pay, Settings
@@ -90,13 +101,17 @@ function FloatingTabBar({state, descriptors, navigation}: BottomTabBarProps) {
   const onSelect = (method: SendMethod) => {
     setSheet(false);
     setTimeout(() => {
-      if(method==='nfc')stackNav.navigate('SendTap');else stackNav.navigate('SendPayment',{mode:method});
+      if (method === 'nfc') stackNav.navigate('SendTap');
+      else stackNav.navigate('SendPayment', {mode: method});
     }, 120);
   };
 
   return (
     <>
-      <View pointerEvents="box-none" style={[styles.floatingContainer, {bottom: bottomOffset}]}>
+      <View
+        pointerEvents="box-none"
+        style={[styles.floatingContainer, {bottom: bottomOffset}]}
+      >
         <GlassSurface radius={33} strength={1.6} style={styles.capsulePill}>
           {order.map(name => {
             if (name === 'TAP') {
@@ -116,11 +131,17 @@ function FloatingTabBar({state, descriptors, navigation}: BottomTabBarProps) {
             }
             const route = state.routes[index];
             const {options} = descriptors[route.key];
-            const label = (options.tabBarLabel ?? options.title ?? route.name) as string;
+            const label = (options.tabBarLabel ??
+              options.title ??
+              route.name) as string;
             const isFocused = state.index === index;
             const onPress = () => {
               triggerHaptic.selection();
-              const event = navigation.emit({type: 'tabPress', target: route.key, canPreventDefault: true});
+              const event = navigation.emit({
+                type: 'tabPress',
+                target: route.key,
+                canPreventDefault: true,
+              });
               if (!isFocused && !event.defaultPrevented) {
                 navigation.navigate(route.name);
               }
@@ -135,14 +156,36 @@ function FloatingTabBar({state, descriptors, navigation}: BottomTabBarProps) {
                 onPress={onPress}
                 style={[styles.tabItem, isFocused && styles.tabItemFocused]}
                 contentStyle={styles.tabItemContent}
-                scaleTo={0.94}>
+                scaleTo={0.94}
+              >
                 <View style={styles.iconWrapper}>
-                  {route.name === 'Home' && <HomeIcon size={22} color={iconColor} focused={isFocused} />}
-                  {route.name === 'Pay' && <PayIcon size={22} color={iconColor} focused={isFocused} />}
-                  {route.name === 'History' && <HistoryIcon size={22} color={iconColor} focused={isFocused} />}
-                  {route.name === 'Settings' && <SettingsIcon size={22} color={iconColor} focused={isFocused} />}
+                  {route.name === 'Home' && (
+                    <HomeIcon size={22} color={iconColor} focused={isFocused} />
+                  )}
+                  {route.name === 'Pay' && (
+                    <PayIcon size={22} color={iconColor} focused={isFocused} />
+                  )}
+                  {route.name === 'History' && (
+                    <HistoryIcon
+                      size={22}
+                      color={iconColor}
+                      focused={isFocused}
+                    />
+                  )}
+                  {route.name === 'Settings' && (
+                    <SettingsIcon
+                      size={22}
+                      color={iconColor}
+                      focused={isFocused}
+                    />
+                  )}
                 </View>
-                <Text style={[styles.tabLabel, isFocused ? styles.tabLabelFocused : styles.tabLabelMuted]}>
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    isFocused ? styles.tabLabelFocused : styles.tabLabelMuted,
+                  ]}
+                >
                   {label}
                 </Text>
                 {isFocused && <View style={styles.activeDot} />}
@@ -151,7 +194,11 @@ function FloatingTabBar({state, descriptors, navigation}: BottomTabBarProps) {
           })}
         </GlassSurface>
       </View>
-      <SendMethodSheet visible={sheet} onClose={() => setSheet(false)} onSelect={onSelect} />
+      <SendMethodSheet
+        visible={sheet}
+        onClose={() => setSheet(false)}
+        onSelect={onSelect}
+      />
     </>
   );
 }
@@ -162,7 +209,8 @@ function MainTabs() {
       tabBar={props => <FloatingTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-      }}>
+      }}
+    >
       <Tab.Screen
         name="Home"
         component={HomeScreen}
@@ -188,12 +236,13 @@ function MainTabs() {
 }
 
 export default function AppNavigator() {
-  const {isInitialized, isLoading} = useWallet();
+  const {isInitialized, isLoading, address} = useWallet();
   const navRef = useNavigationContainerRef<RootStackParamList>();
   const pendingLink = useRef<PaymentIntent | null>(null);
   const openPending = useCallback(() => {
     if (isInitialized && navRef.isReady() && pendingLink.current) {
-      const intent = pendingLink.current; pendingLink.current = null;
+      const intent = pendingLink.current;
+      pendingLink.current = null;
       navRef.navigate('SendPayment', {intent});
     }
   }, [isInitialized, navRef]);
@@ -201,8 +250,15 @@ export default function AppNavigator() {
     const handle = (url: string | null | undefined) => {
       if (!url?.startsWith('solana:')) return;
       const intent = decodePaymentRequest(url);
-      if (!intent) {Alert.alert('Invalid payment request', 'The Solana request is expired, malformed or for another network.'); return;}
-      pendingLink.current = intent; openPending();
+      if (!intent) {
+        Alert.alert(
+          'Invalid payment request',
+          'The Solana request is expired, malformed or for another network.'
+        );
+        return;
+      }
+      pendingLink.current = intent;
+      openPending();
     };
     void Linking.getInitialURL().then(handle);
     const sub = Linking.addEventListener('url', event => handle(event.url));
@@ -223,7 +279,7 @@ export default function AppNavigator() {
         primary: colors.accent,
       },
     }),
-    [colors, glass, isDark],
+    [colors, glass, isDark]
   );
 
   if (isLoading) {
@@ -231,10 +287,13 @@ export default function AppNavigator() {
   }
 
   return (
-    <NavigationContainer ref={navRef} onReady={openPending} theme={navTheme}>
+    <NavigationContainer
+      key={address || 'disconnected'}
+      ref={navRef}
+      onReady={openPending}
+      theme={navTheme}
+    >
       <Stack.Navigator
-        // Rebuild the navigation stack when the connected wallet changes.
-        key={isInitialized ? 'connected' : 'disconnected'}
         initialRouteName={isInitialized ? 'MainTabs' : 'WalletSetup'}
         screenOptions={{
           headerStyle: {backgroundColor: colors.background},
@@ -247,7 +306,8 @@ export default function AppNavigator() {
           headerShadowVisible: false,
           contentStyle: {backgroundColor: colors.background},
           animation: 'slide_from_right',
-        }}>
+        }}
+      >
         <Stack.Screen
           name="WalletSetup"
           component={WalletSetupScreen}
@@ -283,7 +343,11 @@ export default function AppNavigator() {
           component={AccountInfoScreen}
           options={{title: 'Account Info', headerBackTitle: 'Back'}}
         />
-        <Stack.Screen name="PasskeyRecovery" component={PasskeyRecoveryScreen} options={{title:'Wallet Recovery',headerBackTitle:'Back'}} />
+        <Stack.Screen
+          name="PasskeyRecovery"
+          component={PasskeyRecoveryScreen}
+          options={{title: 'Wallet Recovery', headerBackTitle: 'Back'}}
+        />
         <Stack.Screen
           name="AboutTapPay"
           component={AboutScreen}
@@ -328,7 +392,10 @@ function createTabStyles(colors: AppColors) {
       paddingVertical: 6,
       paddingHorizontal: 4,
     },
-    tabItemFocused: {backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 28},
+    tabItemFocused: {
+      backgroundColor: 'rgba(255,255,255,0.14)',
+      borderRadius: 28,
+    },
     activeDot: {
       position: 'absolute',
       bottom: 3,
