@@ -62,7 +62,7 @@ export default function BrandLogo({
           </Text>
           <View style={styles.networkBadge}>
             <View style={styles.liveDot} />
-            <Text style={styles.networkText}>MONAD</Text>
+            <Text style={styles.networkText}>SOLANA</Text>
           </View>
         </View>
       )}

@@ -43,7 +43,7 @@ export const StatsCarousel: React.FC = () => {
             </div>
             <div className="stat-card-body">
               <div className="stat-figure">100<span className="stat-unit">%</span></div>
-              <h3 className="stat-title">Non-custodial. Keys sealed in the Android Keystore.</h3>
+              <h3 className="stat-title">Non-custodial. Keys stay with your Solana wallet.</h3>
             </div>
             <div className="stat-gauge">
               <div className="stat-gauge-ring">100%</div>

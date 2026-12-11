@@ -12,8 +12,10 @@ import {
   Animated,
   Easing,
 } from 'react-native';
-import {formatMon} from '../utils/format';
-import {MONAD_CONFIG} from '../config/monad';
+import {formatAtomic} from '../utils/amounts';
+const formatSol = (value: bigint) => `${formatAtomic(value, 9)} SOL`;
+import {CLUSTER} from '../config/solana';
+const NETWORK_CONFIG = {chainName: `Solana ${CLUSTER}`};
 import PressableScale from './PressableScale';
 import {useTheme} from '../context/ThemeContext';
 import {motion} from '../theme';
@@ -25,11 +27,13 @@ interface Props {
   onCancel: () => void;
   recipient: string;
   recipientUsername?: string | null;
-  amountWei: bigint;
-  gasCostWei: bigint;
+  amountAtomic: bigint;
+  feeLamports: bigint;
   loading?: boolean;
   tokenSymbol?: string;
   displayAmount?: string;
+  reviewDetails?: string;
+  inputDescription?: string;
 }
 
 const EASE_SHEET = Easing.bezier(
@@ -45,26 +49,31 @@ export default function ConfirmPaymentModal({
   onCancel,
   recipient,
   recipientUsername,
-  amountWei,
-  gasCostWei,
+  amountAtomic,
+  feeLamports,
   loading = false,
-  tokenSymbol = 'MON',
+  tokenSymbol = 'SOL',
   displayAmount,
+  reviewDetails,
+  inputDescription,
 }: Props) {
   const {colors, glass, isDark} = useTheme();
   const styles = useMemo(
-    () => createStyles(colors, glass, isDark),
+    () => createConfirmationStyles(colors, glass, isDark),
     [colors, glass, isDark],
   );
-  const isMon = tokenSymbol === 'MON';
-  const totalCostWei = amountWei + gasCostWei;
+  const isSol = tokenSymbol === 'SOL';
+  const totalLamports = amountAtomic + feeLamports;
   const amountStr = displayAmount
     ? `${displayAmount} ${tokenSymbol}`
-    : formatMon(amountWei);
-  const totalStr =
-    isMon && !displayAmount
-      ? formatMon(totalCostWei)
-      : `${displayAmount ?? formatMon(amountWei).replace(/ MON$/, '')} ${tokenSymbol} + ~${formatMon(gasCostWei)}`;
+    : formatSol(amountAtomic);
+  const totalStr = inputDescription
+    ? `${inputDescription} + ~${formatSol(feeLamports)}`
+    : isSol && !displayAmount
+    ? formatSol(totalLamports)
+    : `${
+        displayAmount ?? formatSol(amountAtomic).replace(/ SOL$/, '')
+      } ${tokenSymbol} + ~${formatSol(feeLamports)}`;
 
   const translateY = useRef(new Animated.Value(40)).current;
   const opacity = useRef(new Animated.Value(0)).current;
@@ -99,15 +108,13 @@ export default function ConfirmPaymentModal({
       onRequestClose={onCancel}>
       <View style={styles.overlay}>
         <Animated.View
-          style={[
-            styles.sheetContainer,
-            {opacity, transform: [{translateY}]},
-          ]}>
+          style={[styles.sheetContainer, {opacity, transform: [{translateY}]}]}>
           <View style={styles.grabber} />
 
           <Text style={styles.title}>Confirm Payment</Text>
           <Text style={styles.networkBadge}>
-            {MONAD_CONFIG.chainName} • Chain {MONAD_CONFIG.chainId} • ~1s Finality
+            {NETWORK_CONFIG.chainName} • Wallet approval
+            {reviewDetails ? `\n${reviewDetails}` : ''}
           </Text>
 
           <View style={styles.amountBox}>
@@ -130,8 +137,8 @@ export default function ConfirmPaymentModal({
             <View style={styles.divider} />
 
             <View style={styles.row}>
-              <Text style={styles.label}>Estimated Gas</Text>
-              <Text style={styles.value}>{formatMon(gasCostWei)}</Text>
+              <Text style={styles.label}>Fee + account rent</Text>
+              <Text style={styles.value}>{formatSol(feeLamports)}</Text>
             </View>
 
             <View style={styles.divider} />
@@ -167,7 +174,7 @@ export default function ConfirmPaymentModal({
   );
 }
 
-function createStyles(colors: AppColors, _glass: AppGlass, isDark: boolean) {
+export function createConfirmationStyles(colors: AppColors, _glass: AppGlass, isDark: boolean) {
   const glass = isDark ? 'rgba(255,255,255,0.08)' : colors.surfaceElevated;
   const rim = isDark ? 'rgba(255,255,255,0.2)' : colors.border;
   return StyleSheet.create({

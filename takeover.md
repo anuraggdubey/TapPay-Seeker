@@ -1,0 +1,91 @@
+# TapPay session handoff
+
+Updated 11 December 2026. Read this together with `checklist.md`, `requirements.md`, `hackathon.md`, `docs/ANCHOR_PROGRAM.md` and `docs/SECURITY_REVIEW.md`. Checked implementation is distinct from physical-device acceptance or an independent security audit.
+
+## User decisions to preserve
+
+- Replace the active Monad/EVM stack with Solana Mobile wallet payments and server-side CoinGecko, including backend, identity, history, frontend and native Android wiring.
+- **Devnet only.** Mainnet is explicitly out of scope. Jupiter is deferred and no Jupiter key is needed for this build.
+- **Preserve the user's original Android UI.** An earlier minimal replacement UI was rejected and the original screens were restored. Do not redesign, replace artwork, change layouts/animations or remove unrelated features. All 12 screen `createStyles` bodies match baseline `b749b3e85987b035cb926f30bb4b86553e7117c5`, normalizing line endings. The unused `SolanaScreens.tsx` is not the navigation entry point.
+- The user explicitly requested a custom Anchor payment program and authorized devnet deployment using the isolated funded wallet. They supplied the devnet SOL and CoinGecko Analyst credentials and approved the fresh Supabase project at quoted $0/month.
+- The user requested meaningful commits/pushes and then authorized this agent to merge the migration. Do not force-push or change repository visibility. PR: https://github.com/anuraggdubey/TapPay-Seeker/pull/2 ; linked migration issue #3 is required by the repository contribution check. Check its actual state before continuing; do not assume a merge happened merely because a PR exists.
+- To prioritize delivery, the user explicitly deferred the extended final emulator walkthrough. Keep its checklist items unchecked. Do not represent those checks as completed.
+
+## Repository and implementation
+
+- Workspace: `C:\Projects\TapPay-Seeker`; PowerShell on Windows. Migration branch: `codex/solana-coingecko`, target `main`. Origin: `https://github.com/anuraggdubey/TapPay-Seeker.git` (private).
+- Thirteen substantive commits were pushed through `1d15dc52d4bcaa8770c24d877db77b11a5051c91`, followed by the final client-state/documentation delivery commit. Use `git log` for the actual final HEAD and merge state.
+- Read the requirements/hackathon rules and audited documentation, native APDU pipeline, architecture, backend/database, contract, payment, identity/history and website flows. Audit: `docs/SOLANA_MIGRATION_AUDIT.md`.
+- Removed active EVM dependencies, contracts, signer/recovery, deployment tooling and event/relayer backend. Historical planning documents remain explicitly historical. `npm run check:chain` checks active integration removal.
+- Restored the original 12 Android screens, original payment/insufficient-balance sheets and original website Docs layout. Updated controllers/copy for Solana, preserving the existing screen styles and navigation design. Username/address selections now open the requested mode.
+- Implemented MWA connect/reauthorize/disconnect, expected-account enforcement, Ed25519 ownership proof, versioned transaction approval and secure session persistence. MWA signed-message results are the payload followed by a 64-byte signature; validate both. Close wallet association before network/storage operations. Storage writes are serialized and guarded against disconnect races.
+- Implemented SOL and classic SPL amounts, Circle devnet USDC, positive/exact decimal validation, fees plus receipt/ATA rent, mandatory simulation, expiring reviews, persisted pending intents and unknown-submission reconciliation. Wallet approval is required; TapPay never imports or exports a seed/private key.
+- Implemented address and username payments, registration/exact lookup/release, Solana Pay NFC/QR requests, open/fixed receive amounts, fresh INR-to-USDC conversion, status/history, native QR scanner and QR quiet zone. Receiving UI accepts SOL and the configured Circle USDC mint; arbitrary fixture tokens must not be called USDC.
+- Preserved Kotlin NFC reader / Java Type 4 HCE, APDU chunking, ownership leases and lifecycle cleanup. Fixed cancellation and quiet unsupported-hardware handling. Two-phone physical interoperability is still unverified.
+- History is AES-GCM encrypted per wallet/cluster using device-protected keys. Confirmed facts cannot be overwritten by stale records. Program receipts support bounded on-chain history recovery: 100 previously unseen receipts/pass, 60-second throttle, up to five 100-signature pages per receipt. This is not a full wallet indexer; pre-program history needs local data.
+- The final small screen correction clears old username/fee/preview state when adopting a different request or payment mode and clears fee estimates on token change. It does not change styles/layout.
+
+## Deployed Anchor program
+
+- Program: **`8XC7SEseRBVien2uGqvW8sEGLBW6FW5n3iQdqGTLNfwD`**.
+- Explorer: https://explorer.solana.com/address/8XC7SEseRBVien2uGqvW8sEGLBW6FW5n3iQdqGTLNfwD?cluster=devnet .
+- ProgramData: `3dEdUyP1VNgCFMzoTUQN2Z3fpVU6KWHKxbR5Pk2nuy9M`.
+- Public upgrade authority / isolated payer: `5o4yk2Sw6Pazu2NvHFXPzPFw8cX1PWSFmyonmswrzGUo`.
+- Deployment transaction: `2mCXZm9A3iq4e11uhczTd5UFSpxd78gnypDKp87RXnr6PBc2D7gVqS11GG6UVS9M8EFLktGJHbJ64FHc2kPysQ9`; slot `531863711`.
+- Tested ELF SHA-256: `995f0aac659cd71427759b804b8eac8c1a0a69e954faeeeacadca19f4ddbfa90`. Downloaded deployed executable matched that ELF plus zero padding. Do not redeploy identical bytes merely because client/docs change.
+- Canonical on-chain IDL account: `44UrtjrareV8zcHHXyJdLFbjqcWZCQEBVKwPaD5RVksE`; fetched JSON matched the generated IDL exactly.
+- Source/IDL: `onchain/programs/tappay_payments/`, `onchain/idl/tappay_payments.json`. Deployment metadata and live checks: `onchain/deployments/`.
+- Program supports `pay_sol` and classic `pay_token`: signed payer, positive u64 amount, distinct recipient, restricted independent reference, Clock-enforced expiry within 300 seconds, canonical recipient ATA, source ownership/mint and classic Token Program checks. Transfers use System/Token CPI directly between wallets.
+- A permanent receipt PDA is derived from `["payment", payer, reference]`. It prevents the same payer/reference being reused across amount/recipient/asset changes. There is no custody, withdrawal, close/reset or receipt-update instruction. Receipt rent is permanent and is included in review.
+- Replay protection is payer-scoped, not a global invoice lock. There are no merchant-signed terms, escrow, refunds or arbitrary Token-2022 extension support. The recipient verifies its own requested terms.
+- New intents bind the canonical program ID. Success requires the correctly owned/decoded receipt **and** corresponding successful CPI transfer, actual mint/authority/amount/destination and recipient net credit. Old direct transfers cannot fulfill program-bound requests.
+- The program is upgradeable on devnet. Do not freeze/rotate its authority or deploy to mainnet without explicit authorization. Tests/devnet execution do not constitute an independent audit.
+
+## Supabase, gateways and configuration
+
+- Fresh project **TapPay-Seeker**, Mumbai `ap-south-1`, ref **`uedgoapztnatmathfzbf`**. Dashboard: https://supabase.com/dashboard/project/uedgoapztnatmathfzbf . Do not touch the unrelated older project.
+- Applied migrations 001-005: case-preserving addresses, cluster isolation, exact handles, expiring Ed25519 challenges, atomic single use, 60-day release cooldown, hashed rate buckets, cleanup, RLS and restricted permissions. Anonymous table enumeration/modification is denied; intentional exact-lookup RPCs have restricted SECURITY DEFINER/search-path behavior.
+- Deployed `register-username` v3 (own signature verification), `market-gateway` v2 (JWT verification), and preserved waitlist functions v1. Optional waitlist remains fail-closed pending its separate credentials.
+- Hosted URL: `https://uedgoapztnatmathfzbf.supabase.co/functions/v1/market-gateway`. Root `.env` uses it. Hosted gateway requests use the project's **legacy anon JWT**, not a modern publishable key, because of gateway JWT verification.
+- CoinGecko Analyst key is configured in ignored `backend/.env` and the user saved hosted secrets `COINGECKO_API_KEY` and `COINGECKO_API_PLAN=pro`. Hosted health, fresh SOL/USDC INR/USD and token metadata/reserves/authority calls returned 200. No CoinGecko/Jupiter credential remains a prerequisite for current devnet scope.
+- Rust/Axum and hosted gateways keep keys server-side, batch/cache/coalesce, retain timestamps, reject stale INR checkout prices and perform token liquidity/authority checks. Swaps remain inactive in devnet.
+- The local Supabase CLI account received project 403s. The connected Supabase plugin worked for project/schema/functions; secrets were supplied by the user in the dashboard. Do not overwrite their CLI login or print access tokens.
+- Root `.env`, `backend/.env`, `web/.env`, `.secrets/`, `.scratchpad/`, program/backend targets are ignored. Public `.env.example` files describe required names. Never put provider/private keys in client env; only public values are embedded in an APK. Never print raw env contents or wallet JSON.
+- Ignored devnet payer keypair: `.secrets/devnet-payer.json`. Ignored program keypair: `.secrets/tappay-program.json`. Keep them local, backed up securely by the owner. No private key is included here.
+
+## Tooling and commands
+
+- RN 0.87.1 / React 19 / TypeScript 6; web3.js 1.99.0, MWA 3.0.2, SPL Token 0.4.15, Solana Pay 1.2.0. The reviewed pure-JS `@layerzerolabs/bigint-buffer-shim@4.0.24` replaces vulnerable native bigint-buffer through an npm alias/override.
+- Anchor 1.2.2, Agave CLI 4.0.2 / cargo-build-sbf 4.0.0, **platform-tools v1.53**, SBPF v3. On this Windows host the newer default tools crashed; retain the explicit build flags.
+- `npm run program:verify`: build, compiled program tests, TypeScript, protocol/Jest, chain/secrets, Clippy, generated IDL comparison and production Android JS bundle. Ignored `.scratchpad/anchor-verification.json` binds the source and ELF hashes. Re-run after relevant source changes. The source hash includes raw file bytes, so line endings matter.
+- `npm run program:build`: `anchor build --tools-version v1.53 --arch v3 -- --jobs 2` under `onchain`. Do not append `--locked` to Anchor's forwarded IDL arguments; it breaks IDL tests. Cargo tests/Clippy do use `--locked`.
+- `npm run program:deploy:devnet` is check-only; `-- --deploy` actually deploys after strict genesis/keypair/artifact/funding checks. It is **already deployed**. Diagnostics/buffer keys are ignored.
+- Windows Anchor IDL wrapper cannot spawn `npx.cmd` and misleadingly says "program not found". The official pinned `@solana-program/program-metadata@0.5.1` CLI was used directly to publish/fetch the IDL; exact command is in `docs/ANCHOR_PROGRAM.md`.
+- Client: `npm run typecheck`, `npm run test:protocol`, `npm test`, `npm run lint`, `npm run check:chain`, `npm run check:secrets`.
+- Backend: `cargo test --manifest-path backend/Cargo.toml`; functions: `npx deno test --config supabase/deno.json --deny-net --deny-env supabase/functions`; website: `npm run web:build`.
+- Local unsigned release/JVM checks: `.\android\gradlew.bat -p android :app:assembleRelease :app:testDebugUnitTest -PtappayUnsignedRelease --console=plain --max-workers=2`.
+- Unsigned APK: `android/app/build/outputs/apk/release/app-release-unsigned.apk`. Installable local review copy: `.scratchpad/tappay-devnet-review.apk` (SHA-256 `441dfa186864ee899dd01c73b0fc52ff6da5f30d43456a6dff14655d8806823e`), signed with the public Android development certificate, **not a production distribution identity**. See `docs/RELEASE_SIGNING.md` for protected signing.
+
+## Verification evidence
+
+- 17 compiled Anchor/LiteSVM tests: real SOL/SPL CPI, signer/account/program/PDA/reference constraints, expiry boundaries, wrong/frozen/insufficient token accounts, cross-asset replay, payer namespaces and atomic rollback (normal failed transaction fees still apply).
+- 19 protocol/preflight/settlement/IDL tests; 42 Jest tests; 37 Deno function tests; 4 Rust gateway tests; 42 Android JVM tests. TypeScript, Anchor Clippy/Rust formatting, production JS bundle, website build, tracked-secret and active-chain checks passed in the implementation passes. Final rerun also passed all 17/19/42 program/protocol/Jest tests, TypeScript, chain/secrets, Clippy/IDL and production JS. Final release/JVM build succeeded in 5m24s (721 tasks); review APK v2/v3 signatures verified.
+- GitHub application checks and independent Linux Anchor build/tests passed for `1d15dc5`. Final local verification completed at `2026-12-11T10:28:23.522Z`; ELF stayed unchanged, and `devnet.json` retains both deployment-source and final integration-source hashes. APK workflow and final delivery commit status should be checked live; do not infer success from a queued job.
+- Live program SOL transaction: `fvgp2aiUEA66gBXuijLzPBsKCzX1RjXBfFmp2kMVuhdzSDGDs7MrWXobTGZB1CGM7TZ4zaYchSynHcL6jCx6RGf`.
+- Live program SPL transaction: `3X6b7oZc3REK4psLsMr4hXPBdNpDMz4KyG2EKfFRYsAeh2XX3nLhm5SCqAQWB2UXAZKnbW6caVprop8PZJSKKgk2`. Fixture mint `Arimtey5ZXWVwtpT9bQNuUYZERiBo2Le9NreuUeShDtt` is **not Circle USDC**. Both settled references rejected replay simulations. See `onchain/deployments/live-checks.json`.
+- Earlier real Android MWA tests covered signed username registration, username/address SOL payments and native QR receiving using the direct-transfer stage. Exact signatures are in `checklist.md` and README links. Those tests are not evidence of a final packaged native payment through the later custom program.
+- Official Solana Mobile Fake Wallet is only an isolated testing app. Its account is a real devnet keypair; actual broadcast required choosing **SEND TRANSACTION TO CLUSTER**, never simulated submission. It is not bundled into TapPay. Account `3Pm2mVs9NNarELDN5sRkgr6fps5UVhsYKohkdpE5vpWS` has test SOL and handle `tapreview11dec`. Fixture recipient `2DdaFAsmPLujHU7oP66FcTgBJQbSgLnzpG3K2ZkVtsvA` has handle `taprecipient11dec`.
+- Original UI screenshots in `docs/screenshots/solana-*.png` are from the direct-transfer testing stage, not new program acceptance.
+- **Release screenshots are black by design:** `MainActivity.kt` enables `FLAG_SECURE` for non-debuggable builds. The native hierarchy proved onboarding rendered. Do not remove this protection or spend time debugging a nonexistent blank screen; use a debug build for screenshots.
+
+## What remains / where to take over
+
+1. First inspect `git status`, `git log`, PR #2 and `checklist.md`. The final client-state fix, handoff and verification metadata belong in the delivery commit; merge only the intended branch. The user authorized merging, but check whether it has already happened. Never re-deploy just to merge.
+2. The final packaged native walkthrough was **deferred by the user**: real MWA payment through the deployed program, hosted INR request, receipt persistence and fresh-install/reconnect recovery. Code and automated coverage exist, but do not check these native acceptance items until actually exercised.
+3. Test two real Android phones for reader/HCE/NFC, camera QR, lifecycle/cancellation/account changes and a real production MWA wallet/Seeker account. The emulator cannot prove NFC radio compatibility.
+4. Protected production signing identity, domain/asset links and wallet-specific app verification are still external release gates. The test wallet displayed "Verification failed" for the development app identity; do not describe domain association as completed.
+5. Independent security/dependency review before production funds. Last npm audit: **0 critical, 1 high, 39 moderate**; remaining high is a build-tool `image-size` parser and remaining transitive findings are documented. This is not an audited or vulnerability-free app.
+6. Optional website CAPTCHA/origin/email configuration is still required to enable waitlist. Do not silently weaken its checks.
+7. Hackathon organizer acceptance of adapting the official Solana Mobile CLI template into the existing bare native shell remains unconfirmed. See `docs/SOLANA_MOBILE_TEMPLATE.md`. Public repository approval, production-signed APK link, public wallet-flow video (at most three minutes) and human-owned submission remain outstanding. Do not make the private repository public without approval.
+
+No mainnet work, production funds, unrelated UI redesign, secret disclosure or irreversible authority changes are authorized by this handoff.

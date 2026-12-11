@@ -1,705 +1,50 @@
-/**
- * WalletSetupScreen — wallet onboarding secured by the phone's own authentication.
- *
- * Flow: create wallet (key stored in the Android Keystore behind fingerprint / face / screen lock)
- *   -> write down 12-word recovery phrase -> verify 3 words -> optional @username -> enter app.
- * Or restore from a recovery phrase (or, advanced, a raw private key).
- *
- * Rules enforced here and in services/wallet.ts:
- *  - One wallet per device. Creating/restoring is refused while a wallet exists.
- *  - No fallbacks: no screen lock / no secure hardware = clear error, no wallet.
- *  - The recovery phrase is shown only after phone authentication, is never copyable and is
- *    cleared from memory state once the backup is verified.
- */
-
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useMemo, useState} from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
-  TextInput,
-  StyleSheet,
-  Alert,
-  ActivityIndicator,
-  ScrollView,
   Image,
+  ScrollView,
+  ActivityIndicator,
+  Alert,
+  StyleSheet,
   useWindowDimensions,
 } from 'react-native';
 import Svg, {Defs, LinearGradient, Rect, Stop} from 'react-native-svg';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {NativeStackNavigationProp} from '@react-navigation/native-stack';
-
 import {useWallet} from '../context/WalletContext';
 import {useTheme} from '../context/ThemeContext';
 import type {AppColors} from '../theme';
-import {RootStackParamList} from '../navigation/AppNavigator';
-import {validateUsername} from '../utils/validation';
-import {registerUsername} from '../services/registry';
-import {WalletError} from '../services/wallet';
-import {
-  RECOVERY_WORD_COUNT,
-  normalizeMnemonic,
-  pickVerificationIndices,
-  verifyRecoveryAnswers,
-} from '../utils/recovery';
-import {triggerHaptic} from '../utils/haptics';
-import {isPasskeyRecoveryConfigured} from '../config/passkey';
-import {
-  getPasskeyStatus,
-  linkPasskey,
-  passkeyErrorMessage,
-  recoverWithPasskey,
-} from '../services/passkeyRecovery';
 import PressableScale from '../components/PressableScale';
 import {
   ArrowRightIcon,
   ContactlessMark,
-  FingerprintIcon,
   UserKeyIcon,
   WalletIcon,
 } from '../components/OnboardingIcons';
-
-// Original generated artwork (no third-party licence). Source size 1080x1180.
+import {triggerHaptic} from '../utils/haptics';
 const HERO_DARK = require('../assets/onboarding-hero-dark.jpg');
 const HERO_LIGHT = require('../assets/onboarding-hero-light.jpg');
-const HERO_ASPECT_W = 1080;
-const HERO_ASPECT_H = 1180;
-
-type Props = {
-  navigation: NativeStackNavigationProp<RootStackParamList, 'WalletSetup'>;
-};
-
-type Step =
-  | 'welcome'
-  | 'locked'
-  | 'resume'
-  | 'phrase'
-  | 'verify'
-  | 'username'
-  | 'restore'
-  | 'import';
-
-function errorMessage(error: unknown): string {
-  if (error instanceof WalletError) {
-    return error.message;
-  }
-  return 'Something went wrong. Please try again.';
-}
-
-export default function WalletSetupScreen({navigation}: Props) {
-  const insets = useSafeAreaInsets();
-  const {
-    isInitialized,
-    backupVerified,
-    walletLocked,
-    createWallet,
-    restoreFromPhrase,
-    importPrivateKey,
-    markBackupVerified,
-    revealRecoveryPhrase,
-    unlockWallet,
-    resetWallet,
-    saveUsername,
-    address,
-  } = useWallet();
-  const {colors, isDark} = useTheme();
-  const {width} = useWindowDimensions();
+const HERO_ASPECT_W = 1080,
+  HERO_ASPECT_H = 1180;
+export default function WalletSetupScreen() {
+  const insets = useSafeAreaInsets(),
+    {width} = useWindowDimensions();
+  const {connect} = useWallet(),
+    {colors, isDark} = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-
-  const [step, setStep] = useState<Step>(() => {
-    if (walletLocked) {
-      return 'locked';
-    }
-    if (isInitialized && !backupVerified) {
-      return 'resume';
-    }
-    return 'welcome';
-  });
-  const [phrase, setPhrase] = useState('');
-  const [verifyIndices, setVerifyIndices] = useState<number[]>([]);
-  const [answers, setAnswers] = useState<Record<number, string>>({});
-  const [verifyError, setVerifyError] = useState('');
-  const [restoreInput, setRestoreInput] = useState('');
-  const [privateKeyInput, setPrivateKeyInput] = useState('');
-  const [usernameInput, setUsernameInput] = useState('');
-  const [suggestions, setSuggestions] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
-  const [resumeFailed, setResumeFailed] = useState(false);
-
-  const words = useMemo(
-    () => (phrase ? normalizeMnemonic(phrase).split(' ') : []),
-    [phrase],
-  );
-
-  const enterApp = useCallback(() => {
-    triggerHaptic.notificationSuccess();
-    navigation.replace('MainTabs');
-  }, [navigation]);
-
-  // Resume an unfinished backup (app was closed after the wallet was created).
-  const loadPhraseForBackup = useCallback(async () => {
-    setResumeFailed(false);
-    const stored = await revealRecoveryPhrase('Confirm to back up your recovery phrase');
-    if (stored) {
-      setPhrase(stored);
-      setStep('phrase');
-    } else {
-      setResumeFailed(true);
-    }
-  }, [revealRecoveryPhrase]);
-
-  useEffect(() => {
-    if (step === 'resume') {
-      loadPhraseForBackup();
-    }
-  }, [step, loadPhraseForBackup]);
-
-  // After a successful unlock of an existing wallet, continue where the user left off.
-  useEffect(() => {
-    if (step === 'locked' && isInitialized && !walletLocked) {
-      if (backupVerified) {
-        enterApp();
-      } else {
-        setStep('resume');
-      }
-    }
-  }, [step, isInitialized, walletLocked, backupVerified, enterApp]);
-
-  // Never leave the phrase in memory state once it is no longer needed.
-  useEffect(() => {
-    if (step !== 'phrase' && step !== 'verify') {
-      setPhrase('');
-    }
-  }, [step]);
-
-  const handleCreate = async () => {
-    if (loading) {
-      return;
-    }
+  const handleConnect = async () => {
+    if (loading) return;
     triggerHaptic.impactMedium();
     setLoading(true);
     try {
-      const created = await createWallet();
-      setPhrase(created.mnemonic);
-      setStep('phrase');
+      await connect();
     } catch (error) {
-      triggerHaptic.notificationError();
-      Alert.alert('Could not create wallet', errorMessage(error));
+      Alert.alert('Wallet connection', (error as Error).message);
     } finally {
       setLoading(false);
     }
   };
-
-  const handleRestore = async () => {
-    if (loading || !restoreInput.trim()) {
-      return;
-    }
-    triggerHaptic.impactMedium();
-    setLoading(true);
-    try {
-      await restoreFromPhrase(restoreInput);
-      setRestoreInput('');
-      enterApp();
-    } catch (error) {
-      triggerHaptic.notificationError();
-      Alert.alert('Restore failed', errorMessage(error));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleRecoverWithPasskey = async () => {
-    if (loading) {
-      return;
-    }
-    triggerHaptic.impactMedium();
-    setLoading(true);
-    try {
-      const {secret} = await recoverWithPasskey();
-      if (secret.t === 'phrase') {
-        await restoreFromPhrase(secret.v);
-      } else {
-        await importPrivateKey(secret.v);
-      }
-      enterApp();
-    } catch (error) {
-      triggerHaptic.notificationError();
-      Alert.alert('Recovery failed', passkeyErrorMessage(error));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Optional nudge once the backup is verified. Skippable; the phrase stays the primary backup.
-  const offerPasskeyRecovery = async (secretPhrase: string) => {
-    if (!isPasskeyRecoveryConfigured() || !address) {
-      return;
-    }
-    if ((await getPasskeyStatus(address)).linked) {
-      return;
-    }
-    let held: string | null = secretPhrase;
-    Alert.alert(
-      'Also set up passkey recovery?',
-      'Optional. Use your fingerprint or face to recover this wallet on a new phone. Your recovery phrase stays your primary backup.',
-      [
-        {
-          text: 'Not now',
-          style: 'cancel',
-          onPress: () => {
-            held = null;
-          },
-        },
-        {
-          text: 'Set up',
-          onPress: async () => {
-            try {
-              if (held) {
-                await linkPasskey({t: 'phrase', v: held}, address);
-                triggerHaptic.notificationSuccess();
-              }
-            } catch (error) {
-              Alert.alert('Passkey recovery was not set up', passkeyErrorMessage(error));
-            } finally {
-              held = null;
-            }
-          },
-        },
-      ],
-    );
-  };
-
-  const handleImportKey = async () => {
-    if (loading || !privateKeyInput.trim()) {
-      return;
-    }
-    triggerHaptic.impactMedium();
-    setLoading(true);
-    try {
-      await importPrivateKey(privateKeyInput);
-      setPrivateKeyInput('');
-      enterApp();
-    } catch (error) {
-      triggerHaptic.notificationError();
-      Alert.alert('Import failed', errorMessage(error));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handlePhraseWritten = () => {
-    triggerHaptic.selection();
-    setVerifyIndices(pickVerificationIndices(RECOVERY_WORD_COUNT));
-    setAnswers({});
-    setVerifyError('');
-    setStep('verify');
-  };
-
-  const handleVerify = async () => {
-    if (!verifyRecoveryAnswers(phrase, verifyIndices, answers)) {
-      triggerHaptic.notificationError();
-      setVerifyError('Those words do not match. Check your written phrase and try again.');
-      return;
-    }
-    try {
-      await markBackupVerified();
-      triggerHaptic.notificationSuccess();
-      setAnswers({});
-      setStep('username');
-      offerPasskeyRecovery(phrase);
-    } catch {
-      Alert.alert('Error', 'Could not save your backup status. Please try again.');
-    }
-  };
-
-  const handleClaimUsername = async () => {
-    const trimmed = usernameInput.trim().toLowerCase();
-    const validation = validateUsername(trimmed);
-    if (!validation.valid) {
-      triggerHaptic.notificationError();
-      Alert.alert('Invalid Username', validation.error);
-      return;
-    }
-
-    triggerHaptic.impactMedium();
-    setLoading(true);
-    setSuggestions([]);
-
-    try {
-      const result = await registerUsername(trimmed);
-
-      if (result.error) {
-        triggerHaptic.notificationError();
-        if (result.suggestions && result.suggestions.length > 0) {
-          setSuggestions(result.suggestions);
-          Alert.alert('Username Taken', `@${trimmed} is taken. Try one of the suggestions below.`);
-        } else {
-          Alert.alert('Registration Failed', result.error);
-        }
-        return;
-      }
-
-      await saveUsername(trimmed);
-      enterApp();
-    } catch {
-      triggerHaptic.notificationError();
-      Alert.alert('Registration Failed', 'Could not register the username. Check your connection and try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleResetExisting = () => {
-    triggerHaptic.notificationError();
-    Alert.alert(
-      'Reset wallet on this device?',
-      'This permanently removes the wallet from this phone. You can only get it back with your 12-word recovery phrase. Funds are lost if you do not have it.',
-      [
-        {text: 'Cancel', style: 'cancel'},
-        {
-          text: 'Reset wallet',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              const done = await resetWallet();
-              if (done) {
-                setStep('welcome');
-              } else {
-                Alert.alert('Reset failed', 'Could not remove the wallet. Please try again.');
-              }
-            } catch (error) {
-              Alert.alert('Wallet not reset', errorMessage(error));
-            }
-          },
-        },
-      ],
-    );
-  };
-
-  // ── Wallet exists but could not be unlocked ──────────────────────────────
-  if (step === 'locked') {
-    return (
-      <View style={[styles.screenWrapper, {paddingTop: insets.top + 40, paddingBottom: insets.bottom + 20}]}>
-        <View style={styles.innerContent}>
-          <Text style={styles.stepIndicator}>WALLET LOCKED</Text>
-          <Text style={styles.viewTitle}>Unlock your wallet</Text>
-          <Text style={styles.viewSubtitle}>
-            A wallet is already set up on this phone, but it could not be unlocked. Confirm with your
-            fingerprint, face or screen lock. If your phone's biometrics changed, the key may be
-            permanently locked and you will need your recovery phrase.
-          </Text>
-        </View>
-        <View style={styles.bottomCtaSection}>
-          <TouchableOpacity
-            style={styles.primaryPillButton}
-            onPress={unlockWallet}
-            activeOpacity={0.85}>
-            <Text style={styles.primaryPillText}>Unlock</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.secondaryTextButton}
-            onPress={handleResetExisting}
-            activeOpacity={0.7}>
-            <Text style={styles.dangerText}>Reset wallet on this device</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  }
-
-  // ── Resume unfinished backup ─────────────────────────────────────────────
-  if (step === 'resume') {
-    return (
-      <View style={[styles.screenWrapper, {paddingTop: insets.top + 40, paddingBottom: insets.bottom + 20}]}>
-        <View style={styles.innerContent}>
-          <Text style={styles.stepIndicator}>FINISH SETUP</Text>
-          <Text style={styles.viewTitle}>Back up your wallet</Text>
-          <Text style={styles.viewSubtitle}>
-            You have not confirmed your recovery phrase yet. You must back it up before using TapPay.
-          </Text>
-          {!resumeFailed && <ActivityIndicator color={colors.accent} />}
-        </View>
-        {resumeFailed && (
-          <View style={styles.bottomCtaSection}>
-            <TouchableOpacity
-              style={styles.primaryPillButton}
-              onPress={loadPhraseForBackup}
-              activeOpacity={0.85}>
-              <Text style={styles.primaryPillText}>Authenticate and continue</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.secondaryTextButton}
-              onPress={handleResetExisting}
-              activeOpacity={0.7}>
-              <Text style={styles.dangerText}>Reset wallet on this device</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-      </View>
-    );
-  }
-
-  // ── Recovery phrase (shown once) ─────────────────────────────────────────
-  if (step === 'phrase') {
-    return (
-      <View style={[styles.screenWrapper, {paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20}]}>
-        <ScrollView contentContainerStyle={styles.innerContent} showsVerticalScrollIndicator={false}>
-          <Text style={styles.stepIndicator}>STEP 1 OF 2</Text>
-          <Text style={styles.viewTitle}>Your recovery phrase</Text>
-          <Text style={styles.viewSubtitle}>
-            Write these 12 words on paper, in order. It is the only way to recover your wallet if you
-            lose or reset this phone. Never share it, never photograph it, never type it anywhere
-            except TapPay's restore screen.
-          </Text>
-
-          <View style={styles.wordGrid}>
-            {words.map((word, i) => (
-              <View key={`${i}-${word}`} style={styles.wordCell}>
-                <Text style={styles.wordIndex}>{i + 1}</Text>
-                <Text style={styles.wordText}>{word}</Text>
-              </View>
-            ))}
-          </View>
-
-          <TouchableOpacity
-            style={styles.primaryPillButton}
-            onPress={handlePhraseWritten}
-            activeOpacity={0.85}>
-            <Text style={styles.primaryPillText}>I have written it down</Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </View>
-    );
-  }
-
-  // ── Verify 3 random words ────────────────────────────────────────────────
-  if (step === 'verify') {
-    return (
-      <View style={[styles.screenWrapper, {paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20}]}>
-        <ScrollView
-          contentContainerStyle={styles.innerContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}>
-          <TouchableOpacity onPress={() => setStep('phrase')} style={styles.backButton} activeOpacity={0.7}>
-            <Text style={styles.backText}>← Show phrase again</Text>
-          </TouchableOpacity>
-          <Text style={styles.stepIndicator}>STEP 1 OF 2</Text>
-          <Text style={styles.viewTitle}>Confirm your backup</Text>
-          <Text style={styles.viewSubtitle}>Enter the requested words from your written phrase.</Text>
-
-          {verifyIndices.map(index => (
-            <View key={index}>
-              <Text style={styles.wordPrompt}>Word #{index + 1}</Text>
-              <TextInput
-                style={styles.wordInput}
-                value={answers[index] ?? ''}
-                onChangeText={text => {
-                  setVerifyError('');
-                  setAnswers(prev => ({...prev, [index]: text}));
-                }}
-                autoCapitalize="none"
-                autoCorrect={false}
-                spellCheck={false}
-                keyboardType="visible-password"
-                importantForAutofill="no"
-                placeholderTextColor={colors.textSubtle}
-                placeholder={`word ${index + 1}`}
-                underlineColorAndroid="transparent"
-              />
-            </View>
-          ))}
-          {verifyError ? <Text style={styles.errorText}>{verifyError}</Text> : null}
-
-          <TouchableOpacity
-            style={styles.primaryPillButton}
-            onPress={handleVerify}
-            activeOpacity={0.85}>
-            <Text style={styles.primaryPillText}>Confirm</Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </View>
-    );
-  }
-
-  // ── Optional username ────────────────────────────────────────────────────
-  if (step === 'username') {
-    return (
-      <View style={[styles.screenWrapper, {paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20}]}>
-        <ScrollView
-          contentContainerStyle={styles.innerContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}>
-          <Text style={styles.stepIndicator}>STEP 2 OF 2</Text>
-          <Text style={styles.viewTitle}>Choose Username</Text>
-          <Text style={styles.viewSubtitle}>
-            Your unique Web3 handle on Monad. Friends can send funds directly to @username without messy hex addresses.
-          </Text>
-
-          <View style={styles.inputContainer}>
-            <Text style={styles.atSymbol}>@</Text>
-            <TextInput
-              style={styles.usernameInput}
-              placeholder="alex"
-              placeholderTextColor={colors.textSubtle}
-              value={usernameInput}
-              onChangeText={text => {
-                setUsernameInput(text);
-                if (suggestions.length > 0) {
-                  setSuggestions([]);
-                }
-              }}
-              autoCapitalize="none"
-              autoCorrect={false}
-              underlineColorAndroid="transparent"
-            />
-          </View>
-
-          {suggestions.length > 0 && (
-            <View style={styles.suggestionsContainer}>
-              <Text style={styles.suggestionsTitle}>Suggestions:</Text>
-              <View style={styles.suggestionsList}>
-                {suggestions.map(suggestion => (
-                  <TouchableOpacity
-                    key={suggestion}
-                    style={styles.suggestionChip}
-                    onPress={() => setUsernameInput(suggestion)}>
-                    <Text style={styles.suggestionText}>@{suggestion}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-          )}
-
-          <TouchableOpacity
-            style={styles.primaryPillButton}
-            onPress={handleClaimUsername}
-            disabled={loading}
-            activeOpacity={0.85}>
-            {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.primaryPillText}>Claim Username</Text>
-            )}
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.secondaryTextButton}
-            onPress={enterApp}
-            activeOpacity={0.7}>
-            <Text style={styles.secondaryText}>Skip for now</Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </View>
-    );
-  }
-
-  // ── Restore from recovery phrase ─────────────────────────────────────────
-  if (step === 'restore') {
-    return (
-      <View style={[styles.screenWrapper, {paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20}]}>
-        <ScrollView
-          contentContainerStyle={styles.innerContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}>
-          <TouchableOpacity onPress={() => setStep('welcome')} style={styles.backButton} activeOpacity={0.7}>
-            <Text style={styles.backText}>← Back</Text>
-          </TouchableOpacity>
-          <Text style={styles.stepIndicator}>RESTORE</Text>
-          <Text style={styles.viewTitle}>Recovery phrase</Text>
-          <Text style={styles.viewSubtitle}>
-            Enter your 12-word recovery phrase, separated by spaces. Your wallet key will be stored
-            securely on this phone and protected by your fingerprint, face or screen lock.
-          </Text>
-
-          <TextInput
-            style={[styles.textInput, styles.phraseInput]}
-            placeholder="word1 word2 word3 ..."
-            placeholderTextColor={colors.textSubtle}
-            value={restoreInput}
-            onChangeText={setRestoreInput}
-            multiline
-            autoCapitalize="none"
-            autoCorrect={false}
-            spellCheck={false}
-            keyboardType="visible-password"
-            importantForAutofill="no"
-            underlineColorAndroid="transparent"
-          />
-
-          <TouchableOpacity
-            style={styles.primaryPillButton}
-            onPress={handleRestore}
-            disabled={loading || !restoreInput.trim()}
-            activeOpacity={0.85}>
-            {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.primaryPillText}>Restore wallet</Text>
-            )}
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.secondaryTextButton}
-            onPress={() => setStep('import')}
-            disabled={loading}
-            activeOpacity={0.7}
-            accessibilityRole="button">
-            <Text style={styles.secondaryText}>Import a private key instead (advanced)</Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </View>
-    );
-  }
-
-  // ── Advanced: import a raw private key ───────────────────────────────────
-  if (step === 'import') {
-    return (
-      <View style={[styles.screenWrapper, {paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20}]}>
-        <ScrollView
-          contentContainerStyle={styles.innerContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}>
-          <TouchableOpacity onPress={() => setStep('welcome')} style={styles.backButton} activeOpacity={0.7}>
-            <Text style={styles.backText}>← Back</Text>
-          </TouchableOpacity>
-          <Text style={styles.stepIndicator}>ADVANCED</Text>
-          <Text style={styles.viewTitle}>Import private key</Text>
-          <Text style={styles.viewSubtitle}>
-            Paste a private key to use an existing account on this phone. A wallet imported this way
-            has no recovery phrase in TapPay, so keep your key safe elsewhere.
-          </Text>
-
-          <TextInput
-            style={styles.textInput}
-            placeholder="Private key (0x...)"
-            placeholderTextColor={colors.textSubtle}
-            value={privateKeyInput}
-            onChangeText={setPrivateKeyInput}
-            autoCapitalize="none"
-            autoCorrect={false}
-            spellCheck={false}
-            secureTextEntry
-            importantForAutofill="no"
-            underlineColorAndroid="transparent"
-          />
-
-          <TouchableOpacity
-            style={styles.primaryPillButton}
-            onPress={handleImportKey}
-            disabled={loading || !privateKeyInput.trim()}
-            activeOpacity={0.85}>
-            {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.primaryPillText}>Import & Secure</Text>
-            )}
-          </TouchableOpacity>
-        </ScrollView>
-      </View>
-    );
-  }
-
-  // ── Welcome ──────────────────────────────────────────────────────────────
   const heroHeight = Math.round((width * HERO_ASPECT_H) / HERO_ASPECT_W);
   // The artwork starts under the logo row, like a poster.
   const heroTop = insets.top + 44;
@@ -707,19 +52,33 @@ export default function WalletSetupScreen({navigation}: Props) {
   const primaryInk = isDark ? '#0B0B0D' : '#FFFFFF';
   return (
     <View style={[styles.welcomeRoot, {backgroundColor: colors.background}]}>
-      <View pointerEvents="none" style={[styles.welcomeHero, {top: heroTop, height: heroHeight}]}>
+      <View
+        pointerEvents="none"
+        style={[styles.welcomeHero, {top: heroTop, height: heroHeight}]}>
         <Image
           source={isDark ? HERO_DARK : HERO_LIGHT}
           style={styles.welcomeHeroImage}
           resizeMode="cover"
           accessibilityIgnoresInvertColors
         />
-        <Svg style={styles.welcomeHeroFade} width="100%" height="100%" preserveAspectRatio="none">
+        <Svg
+          style={styles.welcomeHeroFade}
+          width="100%"
+          height="100%"
+          preserveAspectRatio="none">
           <Defs>
             <LinearGradient id="heroFade" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor={colors.background} stopOpacity={1} />
-              <Stop offset="0.14" stopColor={colors.background} stopOpacity={0} />
-              <Stop offset="0.55" stopColor={colors.background} stopOpacity={0} />
+              <Stop
+                offset="0.14"
+                stopColor={colors.background}
+                stopOpacity={0}
+              />
+              <Stop
+                offset="0.55"
+                stopColor={colors.background}
+                stopOpacity={0}
+              />
               <Stop offset="1" stopColor={colors.background} stopOpacity={1} />
             </LinearGradient>
           </Defs>
@@ -734,14 +93,19 @@ export default function WalletSetupScreen({navigation}: Props) {
         ]}
         showsVerticalScrollIndicator={false}
         bounces={false}>
-        <View style={styles.welcomeBrand} accessibilityRole="header" accessibilityLabel="TapPay">
+        <View
+          style={styles.welcomeBrand}
+          accessibilityRole="header"
+          accessibilityLabel="TapPay">
           <ContactlessMark size={24} color={ink} />
           <Text style={[styles.welcomeBrandText, {color: ink}]}>TapPay</Text>
         </View>
 
         <View style={[styles.welcomeSpacer, {minHeight: heroHeight * 0.68}]} />
 
-        <Text style={[styles.welcomeHeadline, {color: ink}]} accessibilityRole="header">
+        <Text
+          style={[styles.welcomeHeadline, {color: ink}]}
+          accessibilityRole="header">
           Tap. Pay.{'\n'}Onchain.
         </Text>
         <Text style={[styles.welcomeSub, {color: colors.textMuted}]}>
@@ -750,44 +114,46 @@ export default function WalletSetupScreen({navigation}: Props) {
 
         <View style={styles.welcomeCta}>
           <PressableScale
-            style={[styles.welcomeButton, isDark ? styles.welcomePrimaryDark : styles.welcomePrimaryLight]}
+            style={[
+              styles.welcomeButton,
+              isDark ? styles.welcomePrimaryDark : styles.welcomePrimaryLight,
+            ]}
             contentStyle={styles.welcomeButtonInner}
-            onPress={handleCreate}
+            onPress={handleConnect}
             disabled={loading}
-            accessibilityLabel="Create a new wallet"
+            accessibilityLabel="Connect Solana wallet"
             accessibilityState={{disabled: loading}}>
             <UserKeyIcon size={24} color={primaryInk} />
-            <Text style={[styles.welcomeButtonText, {color: primaryInk}]}>Create a new wallet</Text>
+            <Text style={[styles.welcomeButtonText, {color: primaryInk}]}>
+              Connect Solana wallet
+            </Text>
             {loading ? (
               <ActivityIndicator color={primaryInk} />
             ) : (
               <ArrowRightIcon size={22} color={primaryInk} />
             )}
           </PressableScale>
-          {isPasskeyRecoveryConfigured() ? (
-            <PressableScale
-              style={[styles.welcomeButton, isDark ? styles.welcomeSecondaryDark : styles.welcomeSecondaryLight]}
-              contentStyle={styles.welcomeButtonInner}
-              onPress={handleRecoverWithPasskey}
-              disabled={loading}
-              accessibilityLabel="Recover with passkey">
-              <FingerprintIcon size={24} color={ink} />
-              <Text style={[styles.welcomeButtonText, {color: ink}]}>Recover with Passkey</Text>
-            </PressableScale>
-          ) : null}
           <PressableScale
-            style={[styles.welcomeButton, isDark ? styles.welcomeSecondaryDark : styles.welcomeSecondaryLight]}
+            style={[
+              styles.welcomeButton,
+              isDark
+                ? styles.welcomeSecondaryDark
+                : styles.welcomeSecondaryLight,
+            ]}
             contentStyle={styles.welcomeButtonInner}
-            onPress={() => setStep('restore')}
+            onPress={handleConnect}
             disabled={loading}
-            accessibilityLabel="Import or restore wallet">
+            accessibilityLabel="Connect existing wallet">
             <WalletIcon size={24} color={ink} />
-            <Text style={[styles.welcomeButtonText, {color: ink}]}>Import or Restore Wallet</Text>
+            <Text style={[styles.welcomeButtonText, {color: ink}]}>
+              Use Existing Wallet
+            </Text>
           </PressableScale>
         </View>
 
         <Text style={[styles.welcomeFine, {color: colors.textMuted}]}>
-          Secured by your phone's fingerprint,{'\n'}face or screen lock.
+          Approved securely in your Solana wallet,{'\n'}with your fingerprint,
+          face or screen lock.
         </Text>
       </ScrollView>
     </View>

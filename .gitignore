@@ -181,3 +181,14 @@ web/public/*.aab
 *.bak
 .claude/
 .scratchpad/
+
+# Private runtime settings, development wallets and build output
+.env.*
+!.env.example
+**/.env.*
+!**/.env.example
+.secrets/
+backend/target/
+
+onchain/target/
+onchain/.anchor/

@@ -30,7 +30,7 @@ const OPTIONS: {
 }[] = [
   {key: 'nfc', title: 'Tap to Pay', sub: 'Hold phones together', colors: ['#0A84FF']},
   {key: 'username', title: 'Username', sub: 'Pay a TapPay handle', colors: ['#30D158'], glyph: '@'},
-  {key: 'address', title: 'Wallet Address', sub: 'Paste a 0x address', colors: ['#FF9F0A'], glyph: '0x'},
+  {key: 'address', title: 'Wallet Address', sub: 'Paste a Solana address', colors: ['#FF9F0A'], glyph: '◎'},
 ];
 
 export default function SendMethodSheet({visible, onClose, onSelect}: Props) {

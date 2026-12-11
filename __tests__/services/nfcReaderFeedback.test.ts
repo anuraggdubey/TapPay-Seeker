@@ -21,9 +21,10 @@ jest.mock('../../src/services/tapNfcNative', () => {
   };
 });
 
-import {readReceiverAddress, stopContinuousHceScan} from '../../src/services/nfcReader';
+import {readReceiverAddress, stopContinuousHceScan, cancelNfcRead} from '../../src/services/nfcReader';
 
-const VALID_RECEIVER = '0x1111111111111111111111111111111111111111';
+jest.mock('../../src/utils/apdu', () => ({decodePaymentRequest: (value: string) => value.startsWith('solana:') ? {recipient: '11111111111111111111111111111111', amount: '1', mint: null, expiresAt: Date.now()+120000} : null}));
+const VALID_RECEIVER = '11111111111111111111111111111111';
 
 describe('NFC reader error feedback (#121)', () => {
   beforeEach(() => {
@@ -52,7 +53,7 @@ describe('NFC reader error feedback (#121)', () => {
     expect(hints).toHaveLength(2);
     expect(hints[1]).toMatch(/hold phones together/i);
 
-    capturedOnText?.(`tappay://tap/${VALID_RECEIVER}`);
+    capturedOnText?.(`solana:${VALID_RECEIVER}?amount=1`);
     const result = await readPromise;
     expect(result.status).toBe('SUCCESS');
     expect(result.receiverAddress).toBe(VALID_RECEIVER);
@@ -75,3 +76,5 @@ describe('NFC reader error feedback (#121)', () => {
     expect(result.errorMessage).toMatch(/No NFC signal/i);
   });
 });
+
+it('cancellation settles an active reader rather than leaving a dangling promise', async()=>{const pending=readReceiverAddress({timeoutMs:5000});await new Promise(resolve=>setImmediate(resolve));await cancelNfcRead();expect((await pending).status).toBe('CANCELLED');});

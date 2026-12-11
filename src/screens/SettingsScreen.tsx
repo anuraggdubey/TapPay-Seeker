@@ -12,12 +12,15 @@ import {useTheme} from '../context/ThemeContext';
 import {RootStackParamList} from '../navigation/AppNavigator';
 import {triggerHaptic} from '../utils/haptics';
 import {truncateAddress} from '../utils/format';
-import {MONAD_CONFIG} from '../config/monad';
-import {WalletError} from '../services/wallet';
+import {CLUSTER} from '../config/solana';
 import {getSoundEnabled, setSoundEnabled, playSound} from '../utils/sounds';
-import {isPasskeyRecoveryConfigured} from '../config/passkey';
-import {getPasskeyStatus} from '../services/passkeyRecovery';
-import {Group, Row, ToggleRow, LargeTitle, tileColors} from '../components/IosList';
+import {
+  Group,
+  Row,
+  ToggleRow,
+  LargeTitle,
+  tileColors,
+} from '../components/IosList';
 import PressableScale from '../components/PressableScale';
 import GlassSurface from '../components/GlassSurface';
 import AmbientBackground from '../components/AmbientBackground';
@@ -30,49 +33,30 @@ type Props = {
 
 export default function SettingsScreen({navigation}: Props) {
   const insets = useSafeAreaInsets();
-  const {address, username, resetWallet} = useWallet();
+  const {address, username, disconnect} = useWallet();
   const {colors, isDark, setDarkMode} = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [soundOn, setSoundOn] = useState(true);
-  const [passkeyLinked, setPasskeyLinked] = useState(false);
 
   useEffect(() => {
     getSoundEnabled().then(setSoundOn);
   }, []);
 
-  useEffect(() => {
-    const refresh = () => {
-      getPasskeyStatus(address).then(st => setPasskeyLinked(st.linked));
-    };
-    refresh();
-    return navigation.addListener('focus', refresh);
-  }, [navigation, address]);
-
   const handleResetWallet = () => {
     triggerHaptic.notificationError();
     Alert.alert(
-      'Reset Wallet',
-      'This permanently removes your wallet and username from this phone. You can only restore the wallet with your 12-word recovery phrase. If you do not have it, your funds will be lost forever.',
+      'Disconnect Wallet',
+      'Disconnect TapPay from this Solana wallet? Your assets and wallet recovery remain in your wallet app.',
       [
         {text: 'Cancel', style: 'cancel'},
         {
-          text: 'Reset Wallet',
+          text: 'Disconnect',
           style: 'destructive',
           onPress: async () => {
             try {
-              const done = await resetWallet();
-              if (!done) {
-                Alert.alert('Reset failed', 'Could not remove the wallet from this phone. Please try again.');
-                return;
-              }
-              navigation.reset({index: 0, routes: [{name: 'WalletSetup'}]});
+              await disconnect();
             } catch (error) {
-              Alert.alert(
-                'Wallet not reset',
-                error instanceof WalletError
-                  ? error.message
-                  : 'Could not remove the wallet from this phone. Please try again.',
-              );
+              Alert.alert('Wallet connection', (error as Error).message);
             }
           },
         },
@@ -86,12 +70,17 @@ export default function SettingsScreen({navigation}: Props) {
     <View style={styles.screen}>
       <AmbientBackground />
       <ScrollView
-        contentContainerStyle={[styles.content, {paddingTop: insets.top + 8, paddingBottom: insets.bottom + 120}]}
+        contentContainerStyle={[
+          styles.content,
+          {paddingTop: insets.top + 8, paddingBottom: insets.bottom + 120},
+        ]}
         showsVerticalScrollIndicator={false}>
         <LargeTitle>Settings</LargeTitle>
 
         <GlassSurface radius={26} style={styles.profileGroup}>
-          <PressableScale scaleTo={0.99} onPress={() => navigation.navigate('AccountInfo')}>
+          <PressableScale
+            scaleTo={0.99}
+            onPress={() => navigation.navigate('AccountInfo')}>
             <View style={styles.profile}>
               <View style={styles.avatar}>
                 <Text style={styles.avatarText}>{initial}</Text>
@@ -100,7 +89,7 @@ export default function SettingsScreen({navigation}: Props) {
                 <Text style={styles.name} numberOfLines={1}>
                   {username ? `@${username}` : 'TapPay Wallet'}
                 </Text>
-                <Text style={styles.sub}>Username, Address and Recovery</Text>
+                <Text style={styles.sub}>Username, Address and Wallet</Text>
               </View>
               <Text style={styles.chevron}>›</Text>
             </View>
@@ -117,29 +106,31 @@ export default function SettingsScreen({navigation}: Props) {
           />
           <Row
             icon={{bg: tileColors.red, glyph: '⚿'}}
-            title="Recovery Phrase"
-            onPress={() => navigation.navigate('AccountInfo')}
+            title="Wallet Recovery"
+            onPress={() => navigation.navigate('PasskeyRecovery')}
           />
           <Row
             icon={{bg: tileColors.indigo, glyph: '◉'}}
-            title="Passkey Recovery"
-            value={!isPasskeyRecoveryConfigured() ? 'Unavailable' : passkeyLinked ? 'Linked' : 'Not set up'}
+            title="Wallet Connection"
+            value={address ? 'Connected' : 'Not connected'}
             onPress={() => navigation.navigate('PasskeyRecovery')}
           />
           <Row
             icon={{bg: tileColors.green, glyph: '◍'}}
             title="Network"
-            value={MONAD_CONFIG.chainName}
+            value={`Solana ${CLUSTER}`}
             onPress={() => navigation.navigate('NetworkInfo')}
           />
         </Group>
 
-        <Group title="Preferences" footer="Sound plays a short chime when a payment completes.">
+        <Group
+          title="Preferences"
+          footer="Sound plays a short chime when a payment completes.">
           <ToggleRow
             icon={{bg: tileColors.orange, glyph: '♪'}}
             title="Sound Effects"
             value={soundOn}
-            onChange={v => {
+            onChange={(v) => {
               setSoundOn(v);
               setSoundEnabled(v);
               triggerHaptic.selection();
@@ -152,7 +143,7 @@ export default function SettingsScreen({navigation}: Props) {
             icon={{bg: tileColors.indigo, glyph: '☾'}}
             title="Dark Mode"
             value={isDark}
-            onChange={v => {
+            onChange={(v) => {
               triggerHaptic.selection();
               setDarkMode(v);
             }}
@@ -169,7 +160,13 @@ export default function SettingsScreen({navigation}: Props) {
         </Group>
 
         <Group>
-          <Row title="Reset Wallet" destructive center onPress={handleResetWallet} chevron={false} />
+          <Row
+            title="Disconnect Wallet"
+            destructive
+            center
+            onPress={handleResetWallet}
+            chevron={false}
+          />
         </Group>
       </ScrollView>
     </View>
