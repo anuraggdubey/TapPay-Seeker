@@ -189,3 +189,6 @@ web/public/*.aab
 !**/.env.example
 .secrets/
 backend/target/
+
+onchain/target/
+onchain/.anchor/

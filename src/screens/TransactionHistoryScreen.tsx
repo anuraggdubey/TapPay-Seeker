@@ -10,6 +10,7 @@ import {
   StyleSheet,
   SectionList,
   RefreshControl,
+  Alert,
   TextInput,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -83,11 +84,14 @@ export default function TransactionHistoryScreen() {
   const onRefresh = async () => {
     triggerHaptic.impactMedium();
     setRefreshing(true);
-    if (address) await reconcilePendingTransactions(address);
-    setTimeout(() => {
+    try {
+      if (address) await reconcilePendingTransactions(address);
       loadHistory();
+    } catch (error) {
+      Alert.alert('History refresh unavailable', (error as Error).message);
+    } finally {
       setRefreshing(false);
-    }, 400);
+    }
   };
 
   const normalizedQuery = searchQuery.trim().toLowerCase();

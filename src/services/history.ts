@@ -51,7 +51,28 @@ export async function recordTransaction(record: PaymentRecord): Promise<void> {
   await initHistory(record.walletAddress);
   const previous = s.rows.find(row => row.id === record.id);
   // A slower poll or a late wallet response must never downgrade a verified receipt.
-  if (previous?.status === 'confirmed' && record.status !== 'confirmed') return;
+  if (previous?.status === 'confirmed') {
+    const immutable = [
+      'walletAddress',
+      'cluster',
+      'direction',
+      'counterparty',
+      'amount',
+      'mint',
+      'reference',
+      'signature',
+    ] as const;
+    if (
+      record.status !== 'confirmed' ||
+      immutable.some(key => previous[key] !== record[key]) ||
+      (previous.programReceipt &&
+        record.programReceipt &&
+        previous.programReceipt !== record.programReceipt)
+    )
+      return;
+  }
+  if (!record.programReceipt && previous?.programReceipt)
+    record = { ...record, programReceipt: previous.programReceipt };
   if (previous?.signature && !record.signature)
     record = { ...record, signature: previous.signature };
   if (!record.counterpartyUsername && previous?.counterpartyUsername)

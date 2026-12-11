@@ -4,7 +4,7 @@ Updated 11 December 2026. This is an implementation review record, not an indepe
 
 ## On-chain architecture
 
-There is **no custom TapPay program or new custody contract** and no TapPay program deployment to claim. SOL uses the existing System Program. Classic SPL payments use the Token and Associated Token Account programs, with a reference attached to the actual transfer instruction and a Memo for discoverability. These programs already exist on Solana devnet and mainnet. Mainnet checkout optionally composes Jupiter instructions and the merchant's USDC transfer atomically. Username identity lives in Supabase and is authorized with wallet signatures; it is not an on-chain username registry.
+The custom TapPay Anchor program is now deployed on **devnet only**. Its source, generated IDL, exact deployed-byte comparison and live transfer/replay evidence are linked in [ANCHOR_PROGRAM.md](ANCHOR_PROGRAM.md). It invokes the System/Token programs directly and creates permanent payer/reference receipts. It has no custody, withdrawal, receipt-close or reset instruction. Canonical ATA, mint, source-owner, signer, amount, reference and Clock-sysvar expiry constraints are enforced on chain. Username identity remains in Supabase with wallet-signature authorization; it is not an on-chain username registry.
 
 The app never imports a seed/private key or holds customer funds. Solana Mobile's official Fake Wallet is used only on the isolated development emulator. Live tests select its actual broadcast-to-cluster action, not simulated submission. It must never hold production funds.
 
@@ -16,6 +16,7 @@ The app never imports a seed/private key or holds customer funds. Solana Mobile'
 | Identity | Exact challenge text, domain/action/address/cluster/expiry binding, real Ed25519 verification, atomic single-use consumption, deny direct table access, rate limits | Edge Function tests, SQL tests, live registration/tamper/replay/release checks, Android-signed registration |
 | Untrusted NFC/QR/deep links | Strict fields and duplicate rejection, exact base58 addresses, cluster and expiry checks; receiving assets restricted to SOL/configured Circle USDC so an arbitrary mint cannot be labeled USDC | Protocol and native transport tests; decoded native QR used for real incoming payment |
 | Amounts and pricing | Decimal-to-u64 atomic math, precision limits, fresh server-side CoinGecko quotes, upward INR conversion, explicit fee/rent review | SDK fixture tests, real Analyst API calls, live fee and balance verification |
+| On-chain payment rules | Permanent payer/reference PDA, no close/reset path, positive u64, signer and account ownership, canonical recipient ATA, classic token ID, execution expiry | 17 compiled LiteSVM tests, live SOL/SPL settlement, live replay-rejection simulations, exact deployed ELF and canonical IDL comparison |
 | Payment signing | Mandatory simulation, balance/fee/rent checks, complete genesis-hash binding, bounded review lifetime rechecked after authorization, wallet preflight | Preflight/submission tests and real devnet sends |
 | Receipt integrity | Successful transaction plus actual transfer, payer/authority, exact amount/mint/decimals, reference attached to transfer, expected ATA and recipient net credit | Adversarial SOL/SPL fixtures and live direct/receive/SPL settlement |
 | Lost responses | Persist before wallet invocation, active-reference duplicate block, reference-based reconciliation, blockhash expiry, monotonic confirmed status | Durable submission/history tests and an interrupted emulator wallet handoff |
@@ -25,11 +26,11 @@ The app never imports a seed/private key or holds customer funds. Solana Mobile'
 
 ## Explicit limits and production gates
 
-- **Mainnet swaps are not live-accepted.** Jupiter key, funded mainnet acceptance and an independent route/security review remain required. A provider quote and metadata are not an independent proof of arbitrary route safety. Jupiter/provider/RPC trust remains part of this architecture.
-- **No global on-chain exactly-once receipt program exists.** Local duplicate guards and references prevent/reconcile app submissions; a reference alone does not prohibit another externally constructed transaction. A merchant needing on-chain invoice uniqueness or escrow needs a separately specified, reviewed program.
-- Request expiry prevents new app approval; it is not an on-chain cancellation primitive. A previously signed transaction may land within its blockhash validity window. Check History before retrying uncertain payments.
+- **The application is devnet-only.** Mainnet/Jupiter execution is deferred and not required for current devnet acceptance. Any future mainnet route needs deliberate funding and an independent route/security review. A provider quote and metadata are not an independent proof of arbitrary route safety. Jupiter/provider/RPC trust remains part of this architecture.
+- **Replay protection is payer-scoped.** The deployed program rejects reuse of a settled payer/reference, even across assets and recipients. It does not implement a global merchant invoice lock, merchant-signed invoice terms or escrow. A receiver independently verifies its expected request. Another payer cannot consume someone else’s reference namespace.
+- The program enforces expiry at execution using the Clock sysvar. A submitted transaction can still land before that expiry; opening or closing a UI screen is not cancellation. Check History before retrying uncertain payments.
 - Confirmed commitment can still be affected by network behavior; it is not a claim of finalized irreversibility. The configured RPC can observe queries and is trusted for chain data. A malicious or unavailable RPC is not solved by local encryption.
-- History records TapPay activity on this installation. It is not a complete wallet indexer, cloud backup or multi-device receipt service.
+- Encrypted local history is supplemented by verified program-receipt recovery. Recovery is bounded and does not index every wallet transaction or automatically recover older pre-program direct transfers.
 - Basic authority/reserve filters do not guarantee token safety or protect against every market manipulation. Token-2022 extensions and arbitrary receiving mints are not enabled.
 - Android secure storage reduces exposure; it does not make a rooted or compromised device trustworthy. Wallet authentication behavior belongs to the selected wallet.
 - Physical two-phone NFC, native camera scanning, production-wallet cancellation/account switching/interruption, protected release signing and final hosted provider configuration remain acceptance gates.
@@ -38,3 +39,7 @@ The app never imports a seed/private key or holds customer funds. Solana Mobile'
 ## Before production funds
 
 Review transaction construction and executable route bounds independently, test adversarial backend/RPC responses and wallet lifecycle failures, perform dependency and Android release review, verify hosted settings and signing provenance, and complete the physical-device matrix in `checklist.md`. No production-readiness or external-audit claim should be made before that evidence exists.
+
+## Dependency review
+
+Compatible dependency updates removed the observed critical transitive findings. The unsafe native `bigint-buffer` conversion dependency is overridden with the reviewed, pinned pure-JavaScript `@layerzerolabs/bigint-buffer-shim` 4.0.24; integer-boundary tests pass. The last npm audit still reports 39 moderate findings and one high finding (`image-size`, a build-time parser in this tree). These are recorded rather than hidden; no clean external audit is claimed. The Android build uses repository-owned static artwork, and protected signing credentials are isolated from dependency/build jobs. A full dependency review remains part of production acceptance.

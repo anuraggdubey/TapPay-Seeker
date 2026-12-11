@@ -1,7 +1,8 @@
-import type {SolanaCluster} from '../config/solana';
+import type { SolanaCluster } from '../config/solana';
 
 export interface PaymentIntent {
   version: 1;
+  programId?: string;
   cluster: SolanaCluster;
   recipient: string;
   reference: string;
@@ -23,6 +24,7 @@ export interface PaymentRecord {
   mint: string | null;
   tokenSymbol: string;
   signature: string;
+  programReceipt?: string;
   reference: string;
   status: PaymentStatus;
   timestamp: string;

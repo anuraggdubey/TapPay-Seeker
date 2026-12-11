@@ -6,6 +6,7 @@
 import React, {useMemo, useState} from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Alert,
   ScrollView,
   StyleSheet,
@@ -15,6 +16,7 @@ import {
 } from 'react-native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {RootStackParamList} from '../navigation/AppNavigator';
+import {PAYMENT_PROGRAM_ADDRESS} from '../config/paymentProgram';
 import {CLUSTER, RPC_URL} from '../config/solana';
 const NETWORK_CONFIG = {
   chainName: `Solana ${CLUSTER}`,
@@ -131,6 +133,15 @@ export default function NetworkScreen(_props: Props) {
         <Group title="Chain">
           <Row title="Network" value={NETWORK_CONFIG.chainName} />
           <Row title="Cluster" value={String(NETWORK_CONFIG.chainId)} />
+          <Row
+            title="Payment Program"
+            value="8XC7SE…TLNfwD"
+            onPress={() =>
+              void Linking.openURL(
+                `https://explorer.solana.com/address/${PAYMENT_PROGRAM_ADDRESS}?cluster=devnet`,
+              )
+            }
+          />
           <Row
             title="Currency"
             value={`${NETWORK_CONFIG.nativeCurrency.name} (${NETWORK_CONFIG.nativeCurrency.symbol})`}

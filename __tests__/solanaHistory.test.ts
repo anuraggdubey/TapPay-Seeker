@@ -85,3 +85,28 @@ it('preserves a resolved handle when an earlier RPC snapshot confirms later', as
     'recipient',
   );
 });
+
+it('never rewrites the amount or recipient of a confirmed receipt', async () => {
+  const row: any = {
+    id: 'immutable',
+    walletAddress: 'immutableOwner',
+    cluster: 'devnet',
+    status: 'confirmed',
+    signature: 'verified',
+    counterparty: 'recipient',
+    amount: '1',
+    mint: null,
+    reference: 'ref',
+    direction: 'sent',
+  };
+  await recordTransaction(row);
+  await recordTransaction({
+    ...row,
+    amount: '10',
+    counterparty: 'differentRecipient',
+  });
+  expect(getTransactionHistory('immutableOwner')[0].amount).toBe('1');
+  expect(getTransactionHistory('immutableOwner')[0].counterparty).toBe(
+    'recipient',
+  );
+});
