@@ -103,3 +103,10 @@ Read [security boundaries and review status](docs/SECURITY_REVIEW.md) before pro
 - [Program SPL fixture payment](https://explorer.solana.com/tx/3X6b7oZc3REK4psLsMr4hXPBdNpDMz4KyG2EKfFRYsAeh2XX3nLhm5SCqAQWB2UXAZKnbW6caVprop8PZJSKKgk2?cluster=devnet), explicitly not Circle USDC.
 
 Both permanent receipts and replay-rejection simulations are recorded in `onchain/deployments/live-checks.json`. Build, testing, authority and rent details are in [docs/ANCHOR_PROGRAM.md](docs/ANCHOR_PROGRAM.md). Earlier direct-transfer screenshots/signatures document the initial migration stage; packaged-program Android acceptance is tracked separately in the checklist.
+
+The corrected packaged APK has now completed two real MWA program payments,
+hosted INR request generation, restart persistence and same-account history
+recovery after a full uninstall/reinstall. Exact APK/source hashes, devnet
+signatures and test limits are in [native acceptance](docs/NATIVE_ACCEPTANCE.md).
+Physical NFC, production-wallet behavior, protected production signing/domain
+association and independent security review remain open release gates.

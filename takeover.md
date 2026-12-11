@@ -1,6 +1,6 @@
 # TapPay session handoff
 
-Updated 11 December 2026. Read this together with `checklist.md`, `requirements.md`, `hackathon.md`, `docs/ANCHOR_PROGRAM.md` and `docs/SECURITY_REVIEW.md`. Checked implementation is distinct from physical-device acceptance or an independent security audit.
+Updated 11 December 2026. Read this together with `checklist.md`, `docs/requirement.txt`, `docs/REQUIREMENTS.md`, `docs/hackathon.md`, `docs/ANCHOR_PROGRAM.md` and `docs/SECURITY_REVIEW.md`. Checked implementation is distinct from physical-device acceptance or an independent security audit.
 
 ## User decisions to preserve
 
@@ -9,7 +9,7 @@ Updated 11 December 2026. Read this together with `checklist.md`, `requirements.
 - **Preserve the user's original Android UI.** An earlier minimal replacement UI was rejected and the original screens were restored. Do not redesign, replace artwork, change layouts/animations or remove unrelated features. All 12 screen `createStyles` bodies match baseline `b749b3e85987b035cb926f30bb4b86553e7117c5`, normalizing line endings. The unused `SolanaScreens.tsx` is not the navigation entry point.
 - The user explicitly requested a custom Anchor payment program and authorized devnet deployment using the isolated funded wallet. They supplied the devnet SOL and CoinGecko Analyst credentials and approved the fresh Supabase project at quoted $0/month.
 - The user requested meaningful commits/pushes and then authorized this agent to merge the migration. Do not force-push or change repository visibility. PR: https://github.com/anuraggdubey/TapPay-Seeker/pull/2 ; linked migration issue #3 is required by the repository contribution check. Check its actual state before continuing; do not assume a merge happened merely because a PR exists.
-- To prioritize delivery, the user explicitly deferred the extended final emulator walkthrough. Keep its checklist items unchecked. Do not represent those checks as completed.
+- The user initially deferred the extended emulator walkthrough, then resumed it. It is now completed with the Buffer-corrected review APK; see `docs/NATIVE_ACCEPTANCE.md`. Physical NFC, production wallets, signing/domain association and independent review remain open.
 
 ## Repository and implementation
 
@@ -80,10 +80,10 @@ Updated 11 December 2026. Read this together with `checklist.md`, `requirements.
 
 ## What remains / where to take over
 
-1. First inspect `git status`, `git log`, PR #2 and `checklist.md`. The final client-state fix, handoff and verification metadata belong in the delivery commit; merge only the intended branch. The user authorized merging, but check whether it has already happened. Never re-deploy just to merge.
-2. The final packaged native walkthrough was **deferred by the user**: real MWA payment through the deployed program, hosted INR request, receipt persistence and fresh-install/reconnect recovery. Code and automated coverage exist, but do not check these native acceptance items until actually exercised.
+1. PR #2 is merged as `ca3a038d2ab7a9c7aefa79f24e2a8bac47572211`; all four post-merge workflows passed. The continuation branch `codex/native-acceptance` fixes the Android Buffer failure and records final emulator acceptance. Inspect its actual PR/check status before merging. The earlier merge authorization concerned the migration; do not infer approval to publish, change visibility or redeploy.
+2. The resumed packaged emulator walkthrough **passed** after fixing Buffer subarray assumptions in Anchor instruction/receipt handling. Two real MWA program payments, a fresh hosted INR request, restart persistence and same-account full uninstall/reinstall recovery are recorded in `docs/NATIVE_ACCEPTANCE.md`. Current review APK: `.scratchpad/tappay-devnet-review-fixed.apk`, SHA-256 `0848bd5f3cd3d76785a6e994ffa70d3c6485c56de262041edc979bd955ae3217`. Full `program:verify` passed with 17 Anchor, 19 protocol and 44 Jest tests; ELF unchanged. Do not replace physical/production-wallet acceptance with this emulator evidence.
 3. Test two real Android phones for reader/HCE/NFC, camera QR, lifecycle/cancellation/account changes and a real production MWA wallet/Seeker account. The emulator cannot prove NFC radio compatibility.
-4. Protected production signing identity, domain/asset links and wallet-specific app verification are still external release gates. The test wallet displayed "Verification failed" for the development app identity; do not describe domain association as completed.
+4. Protected production signing identity, domain/asset links and wallet-specific app verification are still external release gates. GitHub rejected required-reviewer protection on this private repository's current plan (HTTP 422). The incomplete environment was removed and no production signing key/secrets were provisioned. The test wallet displayed "Verification failed" for the development app identity; do not describe domain association as completed. See `docs/RELEASE_SIGNING.md` for supported options.
 5. Independent security/dependency review before production funds. Last npm audit: **0 critical, 1 high, 39 moderate**; remaining high is a build-tool `image-size` parser and remaining transitive findings are documented. This is not an audited or vulnerability-free app.
 6. Optional website CAPTCHA/origin/email configuration is still required to enable waitlist. Do not silently weaken its checks.
 7. Hackathon organizer acceptance of adapting the official Solana Mobile CLI template into the existing bare native shell remains unconfirmed. See `docs/SOLANA_MOBILE_TEMPLATE.md`. Public repository approval, production-signed APK link, public wallet-flow video (at most three minutes) and human-owned submission remain outstanding. Do not make the private repository public without approval.

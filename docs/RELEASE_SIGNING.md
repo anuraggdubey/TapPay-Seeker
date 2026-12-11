@@ -43,6 +43,15 @@ passed through step-level environment variables (`--ks-pass env:...`), never thr
 
 ### One-time setup (maintainer)
 
+On 11 December 2026 the GitHub API rejected required-reviewer protection for
+this private repository with HTTP 422: the billing plan does not support that
+rule. The incomplete environment created by that request was removed; no signing
+secrets were uploaded. Before provisioning a production key, either enable a
+plan that supports protected signing for this private repository or choose a
+secure local signing process with an owner-controlled backup. Do not replace
+the required-reviewer gate with an unprotected environment. Repository visibility
+must remain private unless the owner explicitly authorizes a change.
+
 1. **Settings → Environments → New environment** `release-signing`:
    - **Required reviewers**: the maintainer(s). Every signing run then waits for approval.
    - **Deployment branches and tags**: *Selected* → `main` and tags `v*`.
@@ -50,7 +59,7 @@ passed through step-level environment variables (`--ks-pass env:...`), never thr
    workflow job could read): `TAPPAY_KEYSTORE_BASE64` (`base64 -w0 tappay-release.jks`),
    `TAPPAY_KEYSTORE_PASSWORD`, `TAPPAY_KEY_ALIAS`, `TAPPAY_KEY_PASSWORD`.
 3. Delete any repository-level `TAPPAY_*` secrets.
-4. Add the **repository variables** `TAPPAY_SUPABASE_URL` and `TAPPAY_SUPABASE_ANON_KEY`
+4. Add the **repository variables** `TAPPAY_SUPABASE_URL`, `TAPPAY_SUPABASE_ANON_KEY` and `PRICE_PROXY_URL` (HTTPS)
    (Settings → Secrets and variables → Actions → Variables). They are build-time app config
    (#27), not signing secrets. Release runs fail without them; other runs use a placeholder.
 
