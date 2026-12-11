@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [28])
 class TapNfcReaderModuleTest {
-  private val recipient = "tappay://tap/0x1111111111111111111111111111111111111111"
+  private val recipient = "solana:11111111111111111111111111111111?amount=1&reference=So11111111111111111111111111111111111111112&cluster=devnet"
 
   @Test
   fun prefixZeroDoesNotBecomePartOfTheRecipient() {

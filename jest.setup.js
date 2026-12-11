@@ -1,8 +1,10 @@
+global.crypto = require('node:crypto').webcrypto;
+global.TextEncoder = require('node:util').TextEncoder;
+global.TextDecoder = require('node:util').TextDecoder;
 /* eslint-env jest */
 
 // Polyfill and mock native modules for Jest test environment
 jest.mock('react-native-get-random-values', () => ({}));
-jest.mock('@ethersproject/shims', () => ({}));
 
 // AsyncStorage mock (self-contained closure)
 jest.mock('@react-native-async-storage/async-storage', () => {
@@ -153,7 +155,3 @@ jest.mock("react-native-sound", () => {
   return {__esModule: true, default: Sound};
 });
 
-// Passkeys are native-only; stub for tests (the passkey service tests inject a fake provider).
-jest.mock("react-native-passkey", () => ({
-  Passkey: {isSupported: jest.fn(() => false), create: jest.fn(), get: jest.fn()},
-}));
