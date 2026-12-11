@@ -15,6 +15,7 @@ import {
   newWalletSecret,
   importWalletSecret,
   addressOfLocalSecret,
+  exportLocalSecretKey,
   DEFAULT_DERIVATION_PATH,
   type LocalWalletSecret,
 } from '../services/localWalletKeys';
@@ -23,6 +24,7 @@ import {
   restoreLocalWalletFromBackup,
 } from '../services/wallet';
 import {localWalletInfo} from '../services/localWalletStore';
+import WalletRecoveryDetails, {type WalletRecoveryData} from './WalletRecoveryDetails';
 
 export default function WalletAccessSheet({
   mode,
@@ -39,12 +41,14 @@ export default function WalletAccessSheet({
     [preview, setPreview] = useState(''),
     [busy, setBusy] = useState(false),
     [saved, setSaved] = useState(false);
+  const [recoveryData, setRecoveryData] = useState<WalletRecoveryData | null>(null);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       if (state !== 'active') {
         setInput('');
         setPassphrase('');
         setDraft(null);
+        setRecoveryData(null);
         setPreview('');
         setSaved(false);
       }
@@ -56,6 +60,7 @@ export default function WalletAccessSheet({
     setInput('');
     setPassphrase('');
     setDraft(null);
+    setRecoveryData(null);
     setPreview('');
     setSaved(false);
     onClose();
@@ -67,6 +72,10 @@ export default function WalletAccessSheet({
           ? newWalletSecret()
           : importWalletSecret(input, path, passphrase);
       setPreview(addressOfLocalSecret(secret));
+      setRecoveryData(mode === 'create' ? {
+        ...(secret.kind === 'mnemonic' ? {phrase: secret.value, path: secret.path} : {}),
+        privateKey: exportLocalSecretKey(secret),
+      } : null);
       setDraft(secret);
       setInput('');
       setPassphrase('');
@@ -82,6 +91,7 @@ export default function WalletAccessSheet({
       if (existing) await restoreLocalWalletFromBackup(draft, preview);
       else await installLocalWallet(draft, preview);
       setDraft(null);
+      setRecoveryData(null);
       setInput('');
       setPassphrase('');
       onClose();
@@ -198,15 +208,7 @@ export default function WalletAccessSheet({
                   this wallet. Keep a phrase backup even after linking a
                   recovery passkey.
                 </Text>
-                <Text
-                  selectable={false}
-                  style={[
-                    s.secret,
-                    {color: colors.text, borderColor: colors.border},
-                  ]}
-                >
-                  {draft.value}
-                </Text>
+                {recoveryData && <WalletRecoveryDetails data={recoveryData} />}
                 {button(
                   saved ? 'Phrase saved ✓' : 'I have saved my recovery phrase',
                   () => setSaved(!saved)
@@ -252,7 +254,7 @@ const s = StyleSheet.create({
     paddingBottom: 48,
     gap: 18,
   },
-  title: {fontSize: 28, fontWeight: '700'},
+  title: {fontSize: 24, lineHeight: 30, fontWeight: '700'},
   input: {borderWidth: 1, borderRadius: 14, padding: 14, fontSize: 15},
   secret: {
     borderWidth: 1,

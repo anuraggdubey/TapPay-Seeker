@@ -7,6 +7,7 @@ import {
   addressOfLocalSecret,
   importWalletSecret,
   newWalletSecret,
+  exportLocalSecretKey,
 } from '../src/services/localWalletKeys';
 import {
   encryptRecovery,
@@ -14,6 +15,20 @@ import {
 } from '../src/services/passkeyRecovery/crypto';
 const phrase =
   'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+
+test('exported private keys restore the same account for phrases, custom paths, passphrases and key imports', () => {
+  const pair = Keypair.fromSeed(new Uint8Array(32).fill(9));
+  for (const secret of [
+    importWalletSecret(phrase),
+    importWalletSecret(phrase, "m/44'/501'/2'/0'", 'backup-passphrase'),
+    importWalletSecret(bs58.encode(pair.secretKey)),
+    importWalletSecret(JSON.stringify(Array.from(pair.secretKey))),
+  ]) {
+    const exported = exportLocalSecretKey(secret);
+    assert.equal(bs58.decode(exported).length, 64);
+    assert.equal(addressOfLocalSecret(importWalletSecret(exported)), addressOfLocalSecret(secret));
+  }
+});
 test('BIP39 import reproduces the first Phantom-compatible Solana address and supports account paths', () => {
   const secret = importWalletSecret(phrase);
   assert.equal(
