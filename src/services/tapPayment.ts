@@ -1,3 +1,4 @@
+import {encodePaymentRequest, decodePaymentRequest} from '../utils/apdu';
 import { Keypair, PublicKey } from '@solana/web3.js';
 import {
   CLUSTER,
@@ -53,6 +54,7 @@ export async function preparePayment(
   intent: PaymentIntent,
   swap?: { mint: string; amount: string },
 ): Promise<PaymentPreview> {
+  if (!decodePaymentRequest(encodePaymentRequest(intent))) throw new Error('Invalid payment request');
   const owner = getWalletSession()?.address;
   if (!owner) throw new Error('Connect a wallet first');
   if (intent.cluster !== CLUSTER || intent.expiresAt <= Date.now())
@@ -149,7 +151,10 @@ export async function sendPreparedPayment(
     // Persist the intent BEFORE opening the wallet: a lost wallet/broadcast response is reconciled by reference.
     await recordTransaction(record);
     try {
-      record.signature = await signAndSend(built.transaction, owner);
+      record.signature = await signAndSend(built.transaction, owner, async () => {
+        if (Date.now() > Math.min(intent.expiresAt, preview.createdAt + QUOTE_TTL_MS, preview.routeExpiresAt || Infinity)) throw new Error('Payment review expired while authorizing wallet. Check History before retrying.');
+        if (await rpc.getBlockHeight('confirmed') > built.lastValidBlockHeight) throw new Error('Transaction expired during wallet authorization');
+      });
       await recordTransaction(record);
     } catch (error) {
       record.error =
@@ -193,7 +198,7 @@ export async function reconcileRecord(
         record.signature,
         record.intent,
       );
-      if (verified)
+      if (verified && (record.direction === 'received' || verified.sender === record.walletAddress))
         record = {
           ...record,
           status: 'confirmed',

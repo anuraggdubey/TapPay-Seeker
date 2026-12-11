@@ -15,3 +15,5 @@ it('hydrates before simultaneous mutations and scopes rows to wallet and cluster
 it('does not overwrite an unreadable history envelope',async()=>{
  const scope='devnet:corrupt';await AsyncStorage.setItem(`tappay:solana:history:v1:${scope}`,'not-json');await expect(initHistory('corrupt')).rejects.toThrow();await expect(recordTransaction({id:'unsafe',walletAddress:'corrupt'} as any)).rejects.toThrow();expect(await AsyncStorage.getItem(`tappay:solana:history:v1:${scope}`)).toBe('not-json');
 });
+
+it('never regresses a verified receipt when an older reconciliation finishes later',async()=>{const record:any={id:'verified',walletAddress:'receiptOwner',cluster:'devnet',status:'confirmed',signature:'settled'};await recordTransaction(record);await recordTransaction({...record,status:'pending',signature:''});expect(getTransactionHistory('receiptOwner')[0].status).toBe('confirmed');expect(getTransactionHistory('receiptOwner')[0].signature).toBe('settled');});

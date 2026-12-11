@@ -19,8 +19,8 @@ export const APP_IDENTITY = {
   name: 'TapPay Seeker', uri: process.env.TAPPAY_APP_URL || 'https://tappay.app', icon: 'favicon.ico',
 };
 export const GENESIS_HASHES = {
-  devnet: 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1',
-  'mainnet-beta': '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+  devnet: 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG',
+  'mainnet-beta': '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d',
 } as const;
 export const SESSION_TIMEOUT_MS = 120_000;
 export const QUOTE_TTL_MS = 30_000;

@@ -1,3 +1,4 @@
+jest.mock('../src/utils/apdu',()=>({encodePaymentRequest:()=> 'request',decodePaymentRequest:()=> ({})}));
 jest.mock('@solana/web3.js',()=>({Keypair:{generate:()=>({publicKey:{toBase58:()=> 'ref'}})},PublicKey:jest.fn()}));
 jest.mock('../src/config/solana',()=>({CLUSTER:'devnet',QUOTE_TTL_MS:30000,SESSION_TIMEOUT_MS:120000,USDC_MINT:{toBase58:()=> 'USDC'}}));
 jest.mock('../src/config/tokens',()=>({getTokenByMint:()=>({symbol:'SOL'})}));
