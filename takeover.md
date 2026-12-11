@@ -38,6 +38,9 @@ Implemented in this session:
   41 Deno tests and rolled-back SQL recovery checks pass. Live HTTPS generated-key,
   synthetic-PRF upload/tamper/replay/readback/delete checks pass. No plaintext secret
   uploaded. These checks do not establish native provider PRF acceptance.
+  Hosted recovery migration version is `20261211114030`; the local SQL filename is
+  `20261211112522_solana_passkey_recovery.sql`. See SUPABASE.md before any CLI push;
+  existing 001-005 migrations also have server-assigned hosted versions.
 - `walletActivity.ts`/parser: progressive wallet + classic/Token-2022-account RPC
   indexing, cursor retries/backfill, actual token net credits and full mint. Regular
   deposits appear as received. Closed accounts discovered earlier remain indexed;

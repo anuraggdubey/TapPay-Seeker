@@ -11,6 +11,15 @@ Fresh project **TapPay-Seeker**, region Mumbai (`ap-south-1`), ref `uedgoapztnat
 
 Root and web ignored `.env` files contain the actual project URL and public anon JWT. Provider secrets and service-role keys are absent from the client. Public example files contain placeholders.
 
+Provisioning migration history uses server-assigned versions. The recovery SQL file
+`20261211112522_solana_passkey_recovery.sql` is recorded on the hosted project as
+version `20261211114030`, name `solana_passkey_recovery`; the SQL permissions and
+single-use proof tests were run against that live schema. Earlier files 001-005 also
+have server-assigned hosted timestamps. Do not blindly reapply these migrations to
+this populated project or run a CLI push without first comparing its migration
+history and reconciling version mappings. No data/history repair is needed for the
+working deployed service merely because local and hosted version labels differ.
+
 ## Add provider secrets
 
 In the Supabase dashboard, Edge Functions > Secrets, set `COINGECKO_API_KEY` and `COINGECKO_API_PLAN=pro` (or `demo` matching the key). For mainnet swap checkout also set `JUPITER_API_KEY` and `SOLANA_CLUSTER=mainnet-beta`; the Android build must use the same cluster. Devnet is the default. Platform-injected SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are already available to hosted functions.
