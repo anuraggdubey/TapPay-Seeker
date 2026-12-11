@@ -55,3 +55,4 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f supabase/ci/bootstrap.sql
           for migration in supabase/migrations/*.sql; do psql -X -v ON_ERROR_STOP=1 -f "$migration"; done
           psql -X -v ON_ERROR_STOP=1 -f supabase/tests/identity.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/tests/recovery.sql

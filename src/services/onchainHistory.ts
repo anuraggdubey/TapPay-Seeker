@@ -1,25 +1,25 @@
-import { PublicKey } from '@solana/web3.js';
-import { getMint, TOKEN_PROGRAM_ID } from '@solana/spl-token';
-import { CLUSTER, USDC_MINT } from '../config/solana';
-import { formatAtomic } from '../utils/amounts';
-import { getTokenByMint } from '../config/tokens';
-import { readyConnection } from './connection';
+import {PublicKey} from '@solana/web3.js';
+import {getMint, TOKEN_PROGRAM_ID} from '@solana/spl-token';
+import {CLUSTER, USDC_MINT} from '../config/solana';
+import {formatAtomic} from '../utils/amounts';
+import {getTokenByMint} from '../config/tokens';
+import {readyConnection} from './connection';
 import {
   PAYMENT_PROGRAM_ID,
   PAYMENT_RECEIPT_SIZE,
   decodeProgramReceipt,
   paymentReceiptAddress,
 } from './paymentProgram';
-import { getTransactionHistory, recordTransaction } from './history';
-import { verifyPayment } from './solanaTransactions';
-import type { PaymentIntent, PaymentRecord } from '../types/payment';
+import {getTransactionHistory, recordTransaction} from './history';
+import {verifyPayment} from './solanaTransactions';
+import type {PaymentIntent, PaymentRecord} from '../types/payment';
 
 const lastSync = new Map<string, number>();
 const running = new Map<string, Promise<number>>();
 /** Recover this program's verified payments, including on a fresh installation. */
 export function recoverProgramHistory(
   owner: string,
-  force = false,
+  force = false
 ): Promise<number> {
   const scope = `${CLUSTER}:${owner}`;
   const active = running.get(scope);
@@ -32,13 +32,13 @@ export function recoverProgramHistory(
       rpc.getProgramAccounts(PAYMENT_PROGRAM_ID, {
         commitment: 'confirmed',
         filters: [
-          { dataSize: PAYMENT_RECEIPT_SIZE },
-          { memcmp: { offset, bytes: owner } },
+          {dataSize: PAYMENT_RECEIPT_SIZE},
+          {memcmp: {offset, bytes: owner}},
         ],
       });
     const groups = await Promise.all([query(10), query(42)]);
     const unique = new Map(
-      groups.flat().map(row => [row.pubkey.toBase58(), row]),
+      groups.flat().map(row => [row.pubkey.toBase58(), row])
     );
     let count = 0;
     const decimalsCache = new Map<string, number>([[USDC_MINT.toBase58(), 6]]);
@@ -57,17 +57,17 @@ export function recoverProgramHistory(
           !known.some(
             record =>
               record.programReceipt === item.row.pubkey.toBase58() &&
-              record.status === 'confirmed',
-          ),
+              record.status === 'confirmed'
+          )
       )
       .sort((a, b) => b.receipt!.paidAt - a.receipt!.paidAt)
       .slice(0, 100);
-    for (const { row, receipt } of candidates) {
+    for (const {row, receipt} of candidates) {
       if (
         !receipt ||
         !paymentReceiptAddress(
           new PublicKey(receipt.payer),
-          receipt.reference,
+          receipt.reference
         ).equals(row.pubkey)
       )
         continue;
@@ -76,7 +76,7 @@ export function recoverProgramHistory(
         rows.some(
           item =>
             item.programReceipt === row.pubkey.toBase58() &&
-            item.status === 'confirmed',
+            item.status === 'confirmed'
         )
       )
         continue;
@@ -90,7 +90,7 @@ export function recoverProgramHistory(
           (direction === 'sent' ||
             item.counterparty === counterparty ||
             (item.status === 'pending' &&
-              item.counterparty === 'Awaiting payer')),
+              item.counterparty === 'Awaiting payer'))
       );
       if (previous?.status === 'confirmed') continue;
       let decimals = 9;
@@ -102,7 +102,7 @@ export function recoverProgramHistory(
               rpc,
               new PublicKey(receipt.mint),
               'confirmed',
-              TOKEN_PROGRAM_ID,
+              TOKEN_PROGRAM_ID
             )
           ).decimals;
           decimalsCache.set(receipt.mint, cached);
@@ -124,12 +124,13 @@ export function recoverProgramHistory(
       // and verify its exact CPI transfer and actual recipient credit as well.
       let before: string | undefined;
       let verifiedSignature = '',
-        verifiedFee: string | undefined;
+        verifiedFee: string | undefined,
+        verifiedMethod: PaymentRecord['paymentMethod'];
       for (let page = 0; page < 5 && !verifiedSignature; page++) {
         const signatures = await rpc.getSignaturesForAddress(
           row.pubkey,
-          { limit: 100, ...(before ? { before } : {}) },
-          'confirmed',
+          {limit: 100, ...(before ? {before} : {})},
+          'confirmed'
         );
         for (const entry of signatures) {
           if (entry.err) continue;
@@ -137,6 +138,7 @@ export function recoverProgramHistory(
           if (result?.sender === receipt.payer) {
             verifiedSignature = entry.signature;
             verifiedFee = result.feeLamports;
+            verifiedMethod = result.paymentMethod;
             break;
           }
         }
@@ -154,6 +156,8 @@ export function recoverProgramHistory(
         walletAddress: owner,
         cluster: CLUSTER,
         direction,
+        origin: 'tappay',
+        paymentMethod: previous?.paymentMethod || verifiedMethod || 'unknown',
         counterparty,
         amount,
         mint: receipt.mint,

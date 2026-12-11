@@ -1,6 +1,105 @@
 # TapPay session handoff
 
-Updated 11 December 2026. Read this together with `checklist.md`, `requirements.md`, `hackathon.md`, `docs/ANCHOR_PROGRAM.md` and `docs/SECURITY_REVIEW.md`. Checked implementation is distinct from physical-device acceptance or an independent security audit.
+Updated 11 December 2026. Read this together with `checklist.md`, `docs/requirement.txt`, `docs/REQUIREMENTS.md`, `docs/hackathon.md`, `docs/ANCHOR_PROGRAM.md` and `docs/SECURITY_REVIEW.md`. Checked implementation is distinct from physical-device acceptance or an independent security audit.
+
+## Latest session: read first
+
+The user explicitly changed the recovery scope: **build native Solana wallet
+creation/import and backed-up passkey recovery**, keeping external MWA optional.
+This supersedes older statements below saying TapPay never imports or stores keys.
+The correct stable domain is **tappay-seeker.vercel.app** (the earlier `tappe` spelling
+was corrected). Do not ask the user to choose a domain again. Keep devnet only,
+the original screen styling and the physical-test limitations. User has an emulator
+only. See [updates.md](updates.md) for file-level behavior and [wallet flows](docs/WALLET_FLOWS.md).
+
+Current branch `codex/native-acceptance`, draft PR #5, linked issues #4 and #8.
+Implementation and emulator checks below are complete; native PRF/provider,
+physical-device and independent-review gates remain open. Inspect current PR state
+and checks before merging. Domain-only PR #7 passed all checks and merged
+as `13ee808` on main; main was merged into the working branch. Production DAL JSON
+returned HTTP 200 with the correct certificate, no redirect. Do not change visibility.
+
+Implemented in this session:
+
+- `localWalletKeys.ts`: 24-word English BIP39, hardened SLIP-0010 Ed25519 with Phantom
+  account-1 default path, configurable Solana account path/BIP39 passphrase, exact
+  64-byte base58/JSON keypairs. Ethereum raw keys cannot restore an Ethereum account
+  on Solana. Preview exact address before import.
+- `localWalletStore.ts`/`wallet.ts`: authenticated Keychain/Keystore keys, locked
+  startup, biometric/device-lock login and signing, logout preserving keys/history,
+  epoch guards and atomic same-account replacement after key invalidation. No
+  implicit overwrite of a different account. External MWA remains supported.
+- `passkeyRecovery/`: discoverable user-verified PRF credential, HKDF/AES-GCM backup
+  bound to domain/credential/exact address/cluster, signed upload/deletion, durable
+  readback before linked status, decryption validates derived address. No PRF means
+  fail closed; biometric enrollment alone is not cross-device recovery.
+- Supabase project `uedgoapztnatmathfzbf`: new timestamped recovery migration applied,
+  `passkey-recovery` v1 deployed, service-only RLS tables and atomic single-use proofs.
+  41 Deno tests and rolled-back SQL recovery checks pass. Live HTTPS generated-key,
+  synthetic-PRF upload/tamper/replay/readback/delete checks pass. No plaintext secret
+  uploaded. These checks do not establish native provider PRF acceptance.
+  Hosted recovery migration version is `20261211114030`; the local SQL filename is
+  `20261211112522_solana_passkey_recovery.sql`. See SUPABASE.md before any CLI push;
+  existing 001-005 migrations also have server-assigned hosted versions.
+- `walletActivity.ts`/parser: progressive wallet + classic/Token-2022-account RPC
+  indexing, cursor retries/backfill, actual token net credits and full mint. Regular
+  deposits appear as received. Closed accounts discovered earlier remain indexed;
+  accounts closed before discovery/pruned RPC/unsupported instructions remain limits.
+- History survives logout, deduplicates chain/program rows using exact amount,
+  direction, asset, transaction and counterparty, sorts by confirmed time, enriches
+  names as current where historical names are unavailable. Generic chain activity
+  cannot fulfill program-bound invoices.
+- Receipt direction, full parties/hash/reference/method/Explorer/mint, fresh-only
+  voice/sound/tick, username lookup/claim guards, biometric enrollment/settings,
+  authenticated phrase display/autohide and clearer logout behavior. Original
+  `createStyles` screen bodies remain intact.
+
+Signing: `.secrets/release-signing/tappay-release.p12` and `password.dpapi` already
+exist, current-user DPAPI + owner/SYSTEM ACL. **Do not reinitialize or print them.**
+Use `scripts/sign-android-release.ps1`; public fingerprint is in RELEASE_SIGNING.md
+and live DAL JSON. Owner-controlled portable backup is not confirmed. GitHub's
+private-plan reviewer protection returned 422, so no unprotected CI signing was set up.
+
+Final delivery artifact: `.scratchpad/tappay-devnet-wallet.apk`, SHA-256
+`bcacbf488f24a25f8ee7459414fcc9d181fe0d726beb864d363935071cf20cbb`, protected release
+certificate, v2/v3 signatures verified. Final `program:verify` passed at
+`2026-12-11T12:28:57.950Z`, source SHA-256
+`aa98fd35ff1580727972cf55a544d7dcb9cddec72a3e95bc3deaeb4a808de47e`, unchanged ELF.
+17 Anchor, 28 protocol, 55 Jest, 41 Deno and 42 Android JVM tests pass; TypeScript,
+Clippy/IDL, chain/secrets, production JS, release compilation and ESLint (zero
+errors) pass. All 12 original screen styling bodies still match the baseline.
+
+Native API 36 emulator completed creation/fingerprint protection, signed handle
+claim, SOL/SPL deposits as Received, username payment and both parties' receipts,
+logout/fingerprint unlock retaining history, JSON-key import, and phrase import
+after full uninstall/reinstall recovering the username plus three rows. A reproduced
+logout bug left Settings visible after session clear: reset the whole navigation
+container, then verify immediate Unlock Wallet without restart. The final delivery
+APK executed a 0.0001 SOL address payment with native fingerprint approval; its
+receipt resolved the registered name and retained Wallet address method. Exact
+signatures, verified receipt PDAs and intermediate APK provenance:
+`onchain/deployments/wallet-flow-acceptance.json`. Native audible speech is unverified.
+
+Native passkey creation opened Android's provider sheet, which offered creation on
+another device. No local provider flow completed, no backup was marked linked,
+and **native PRF recovery remains unverified**. A compatible provider/account is
+needed to complete create/get/PRF/upload/logout/reinstall/recover acceptance.
+
+Emulator `emulator-5580` has a synthetic PIN and enrolled fingerprint 1; isolated
+fixture only. Probe APK `.scratchpad/native-probe/probe.apk` observes current UI;
+`adb emu finger touch 1` supplies the synthetic fingerprint when a real emulator
+prompt is open. Never print seed/private-key hierarchy captures. One isolated
+emulator phrase appeared in a tool response: treat wallet
+`4nwwTbvwFq6raKAwFLDuxByAAd2cvxvM18xuJyW1CoWL` as public devnet test data, never a
+production wallet. Other local secrets/signing passwords were not printed. Release
+screenshots remain blocked by FLAG_SECURE. Older APK hashes below are historical.
+
+Continue with current PR #5/check status; actual native provider PRF acceptance;
+two physical NFC phones and production-wallet matrix when hardware is available;
+owner-controlled portable signing-key backup; independent review. Latest user
+specifically requested `checklist.md`, `takeover.md` and `updates.md`; all are updated.
+Do not claim physical NFC, production wallets, native PRF recovery or independent
+review passed without evidence. Do not redeploy the unchanged Anchor program.
 
 ## User decisions to preserve
 
@@ -9,7 +108,7 @@ Updated 11 December 2026. Read this together with `checklist.md`, `requirements.
 - **Preserve the user's original Android UI.** An earlier minimal replacement UI was rejected and the original screens were restored. Do not redesign, replace artwork, change layouts/animations or remove unrelated features. All 12 screen `createStyles` bodies match baseline `b749b3e85987b035cb926f30bb4b86553e7117c5`, normalizing line endings. The unused `SolanaScreens.tsx` is not the navigation entry point.
 - The user explicitly requested a custom Anchor payment program and authorized devnet deployment using the isolated funded wallet. They supplied the devnet SOL and CoinGecko Analyst credentials and approved the fresh Supabase project at quoted $0/month.
 - The user requested meaningful commits/pushes and then authorized this agent to merge the migration. Do not force-push or change repository visibility. PR: https://github.com/anuraggdubey/TapPay-Seeker/pull/2 ; linked migration issue #3 is required by the repository contribution check. Check its actual state before continuing; do not assume a merge happened merely because a PR exists.
-- To prioritize delivery, the user explicitly deferred the extended final emulator walkthrough. Keep its checklist items unchecked. Do not represent those checks as completed.
+- The user initially deferred the extended emulator walkthrough, then resumed it. It is now completed with the Buffer-corrected review APK; see `docs/NATIVE_ACCEPTANCE.md`. Physical NFC, production wallets, signing/domain association and independent review remain open.
 
 ## Repository and implementation
 
@@ -19,10 +118,10 @@ Updated 11 December 2026. Read this together with `checklist.md`, `requirements.
 - Removed active EVM dependencies, contracts, signer/recovery, deployment tooling and event/relayer backend. Historical planning documents remain explicitly historical. `npm run check:chain` checks active integration removal.
 - Restored the original 12 Android screens, original payment/insufficient-balance sheets and original website Docs layout. Updated controllers/copy for Solana, preserving the existing screen styles and navigation design. Username/address selections now open the requested mode.
 - Implemented MWA connect/reauthorize/disconnect, expected-account enforcement, Ed25519 ownership proof, versioned transaction approval and secure session persistence. MWA signed-message results are the payload followed by a 64-byte signature; validate both. Close wallet association before network/storage operations. Storage writes are serialized and guarded against disconnect races.
-- Implemented SOL and classic SPL amounts, Circle devnet USDC, positive/exact decimal validation, fees plus receipt/ATA rent, mandatory simulation, expiring reviews, persisted pending intents and unknown-submission reconciliation. Wallet approval is required; TapPay never imports or exports a seed/private key.
+- Implemented SOL and classic SPL amounts, Circle devnet USDC, positive/exact decimal validation, fees plus receipt/ATA rent, mandatory simulation, expiring reviews, persisted pending intents and unknown-submission reconciliation. Approval is required. The subsequent user-approved embedded wallet adds key creation/import and authenticated local signing; MWA stays optional.
 - Implemented address and username payments, registration/exact lookup/release, Solana Pay NFC/QR requests, open/fixed receive amounts, fresh INR-to-USDC conversion, status/history, native QR scanner and QR quiet zone. Receiving UI accepts SOL and the configured Circle USDC mint; arbitrary fixture tokens must not be called USDC.
 - Preserved Kotlin NFC reader / Java Type 4 HCE, APDU chunking, ownership leases and lifecycle cleanup. Fixed cancellation and quiet unsupported-hardware handling. Two-phone physical interoperability is still unverified.
-- History is AES-GCM encrypted per wallet/cluster using device-protected keys. Confirmed facts cannot be overwritten by stale records. Program receipts support bounded on-chain history recovery: 100 previously unseen receipts/pass, 60-second throttle, up to five 100-signature pages per receipt. This is not a full wallet indexer; pre-program history needs local data.
+- History is AES-GCM encrypted per wallet/cluster using device-protected keys. Confirmed facts cannot be overwritten by stale records. Program receipt recovery remains bounded. Ordinary SOL/SPL/Token-2022 transfer indexing now adds progressive wallet/token-account activity recovery; pruned RPC data, unsupported instructions and token accounts closed before discovery remain limits. See WALLET_FLOWS.md.
 - The final small screen correction clears old username/fee/preview state when adopting a different request or payment mode and clears fee estimates on token change. It does not change styles/layout.
 
 ## Deployed Anchor program
@@ -80,10 +179,10 @@ Updated 11 December 2026. Read this together with `checklist.md`, `requirements.
 
 ## What remains / where to take over
 
-1. First inspect `git status`, `git log`, PR #2 and `checklist.md`. The final client-state fix, handoff and verification metadata belong in the delivery commit; merge only the intended branch. The user authorized merging, but check whether it has already happened. Never re-deploy just to merge.
-2. The final packaged native walkthrough was **deferred by the user**: real MWA payment through the deployed program, hosted INR request, receipt persistence and fresh-install/reconnect recovery. Code and automated coverage exist, but do not check these native acceptance items until actually exercised.
+1. PR #2 is merged as `ca3a038d2ab7a9c7aefa79f24e2a8bac47572211`; all four post-merge workflows passed. The continuation branch `codex/native-acceptance` fixes the Android Buffer failure and records final emulator acceptance. Inspect its actual PR/check status before merging. The earlier merge authorization concerned the migration; do not infer approval to publish, change visibility or redeploy.
+2. The resumed packaged emulator walkthrough **passed** after fixing Buffer subarray assumptions in Anchor instruction/receipt handling. Two real MWA program payments, a fresh hosted INR request, restart persistence and same-account full uninstall/reinstall recovery are recorded in `docs/NATIVE_ACCEPTANCE.md`. Current review APK: `.scratchpad/tappay-devnet-review-fixed.apk`, SHA-256 `0848bd5f3cd3d76785a6e994ffa70d3c6485c56de262041edc979bd955ae3217`. Full `program:verify` passed with 17 Anchor, 19 protocol and 44 Jest tests; ELF unchanged. Do not replace physical/production-wallet acceptance with this emulator evidence.
 3. Test two real Android phones for reader/HCE/NFC, camera QR, lifecycle/cancellation/account changes and a real production MWA wallet/Seeker account. The emulator cannot prove NFC radio compatibility.
-4. Protected production signing identity, domain/asset links and wallet-specific app verification are still external release gates. The test wallet displayed "Verification failed" for the development app identity; do not describe domain association as completed.
+4. Protected local release signing and production-domain DAL association are now provisioned and the new APK is signed/installed. Owner-controlled portable keystore/password backup and actual native provider PRF recovery remain open. GitHub rejected required-reviewer protection on the private repository's plan (422), so no signing secrets were uploaded there. The older development-wallet verification warning applies to its historical APK, not proof about the new release certificate. See `docs/RELEASE_SIGNING.md`.
 5. Independent security/dependency review before production funds. Last npm audit: **0 critical, 1 high, 39 moderate**; remaining high is a build-tool `image-size` parser and remaining transitive findings are documented. This is not an audited or vulnerability-free app.
 6. Optional website CAPTCHA/origin/email configuration is still required to enable waitlist. Do not silently weaken its checks.
 7. Hackathon organizer acceptance of adapting the official Solana Mobile CLI template into the existing bare native shell remains unconfirmed. See `docs/SOLANA_MOBILE_TEMPLATE.md`. Public repository approval, production-signed APK link, public wallet-flow video (at most three minutes) and human-owned submission remain outstanding. Do not make the private repository public without approval.

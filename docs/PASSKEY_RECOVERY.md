@@ -1,4 +1,7 @@
-> Historical pre-migration reference, not supported by the Solana app. See README.md and docs/SUPABASE.md for current behavior.
+> Historical pre-migration v1 reference. The user subsequently authorized a new
+> Solana v2 implementation: see [current wallet flows](WALLET_FLOWS.md),
+> [session updates](../updates.md) and `src/services/passkeyRecovery/`. Do not use
+> the v1 salts, schema, proof format or domain guidance below for the current app.
 
 # Passkey recovery: design
 

@@ -14,7 +14,6 @@ import {RouteProp} from '@react-navigation/native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {RootStackParamList} from '../navigation/AppNavigator';
 import {getExplorerTxUrl, CLUSTER} from '../config/solana';
-import {truncateAddress} from '../utils/format';
 import {useWallet} from '../context/WalletContext';
 import {triggerHaptic} from '../utils/haptics';
 import {
@@ -28,9 +27,10 @@ import {ExternalLinkIcon, ContactlessWave} from '../components/AppIcons';
 import PressableScale from '../components/PressableScale';
 import AmbientBackground from '../components/AmbientBackground';
 import SuccessBurst from '../components/SuccessBurst';
-import {playSound} from '../utils/sounds';
+import {playSound, announcePayment} from '../utils/sounds';
 import {useTheme} from '../context/ThemeContext';
 import type {AppColors} from '../theme';
+import {paymentMethodLabel} from '../utils/paymentPresentation';
 type Props = {
   navigation: NativeStackNavigationProp<
     RootStackParamList,
@@ -47,10 +47,10 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
     () =>
       address
         ? getTransactionHistory(address).find(
-            (item) => item.id === route.params.recordId,
+            item => item.id === route.params.recordId
           )
         : undefined,
-    [address, route.params.recordId],
+    [address, route.params.recordId]
   );
   const [record, setRecord] = useState<PaymentRecord | undefined>(getRecord),
     [lookupError, setLookupError] = useState(''),
@@ -72,19 +72,19 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
     isRealTxHash = !!txHash;
   const errorMessage = record?.error || lookupError;
   const own = {
-    primary: username ? `@${username}` : truncateAddress(address || '', 6, 4),
+    primary: username ? `@${username}` : address || '',
     secondary: username ? address || '' : undefined,
   };
   const other = {
     primary: record?.counterpartyUsername
       ? `@${record.counterpartyUsername}`
-      : truncateAddress(record?.counterparty || '', 6, 4),
+      : record?.counterparty || '',
     secondary: record?.counterpartyUsername ? record.counterparty : undefined,
   };
   const fromParty = isReceived ? other : own,
     toParty = isReceived ? own : other;
   const timestampLabel = new Date(
-    record?.confirmedAt || record?.timestamp || Date.now(),
+    record?.confirmedAt || record?.timestamp || Date.now()
   ).toLocaleString();
   const amountColor = isReceived ? colors.success : colors.text;
   const canReplace = false,
@@ -92,12 +92,12 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
   const noReplacement = () =>
     Alert.alert(
       'Payment already submitted',
-      'A broadcast Solana payment cannot be cancelled or replaced from this screen. Check its verified status before retrying.',
+      'A broadcast Solana payment cannot be cancelled or replaced from this screen. Check its verified status before retrying.'
     );
   const confirmSpeedUp = noReplacement,
     confirmCancel = noReplacement;
   const openExplorer = () => {
-    if (txHash) void Linking.openURL(getExplorerTxUrl(txHash));
+    if (txHash) void Linking.openURL(getExplorerTxUrl(txHash, record?.cluster));
   };
   const checkAgain = async () => {
     if (!address) return;
@@ -111,10 +111,19 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
   };
   const successPlayed = useRef(false);
   const onSuccessStart = () => {
-    if (!successPlayed.current && initialStatus !== 'confirmed') {
+    if (
+      !successPlayed.current &&
+      (route.params.celebrate || initialStatus !== 'confirmed')
+    ) {
       successPlayed.current = true;
       triggerHaptic.notificationSuccess();
       playSound('pay_success');
+      if (record)
+        void announcePayment(
+          record.direction,
+          record.amount,
+          record.tokenSymbol
+        );
     }
   };
   useEffect(() => {
@@ -122,14 +131,18 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
   }, [navigation]);
   useEffect(() => {
     if (!address) return;
-    const update = () => setRecord(getRecord());
+    const update = () => {
+      const found = getRecord();
+      setRecord(found);
+      if (found) setLookupError('');
+    };
     const off = subscribeHistory(update);
     void initHistory(address)
       .then(() => {
         update();
         if (!getRecord()) setLookupError('Receipt unavailable on this device.');
       })
-      .catch((error) => setLookupError(error.message));
+      .catch(error => setLookupError(error.message));
     return off;
   }, [address, getRecord]);
   useEffect(() => {
@@ -173,7 +186,8 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
           <PressableScale
             style={styles.primaryBtn}
             contentStyle={styles.btnInner}
-            onPress={() => navigation.popToTop()}>
+            onPress={() => navigation.popToTop()}
+          >
             <Text style={styles.primaryBtnText}>Done</Text>
           </PressableScale>
         </View>
@@ -230,14 +244,16 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
                 style={[styles.secondaryBtn, styles.actionRowBtn]}
                 contentStyle={styles.btnInner}
                 onPress={confirmSpeedUp}
-                disabled={replacing}>
+                disabled={replacing}
+              >
                 <Text style={styles.secondaryBtnText}>Speed Up</Text>
               </PressableScale>
               <PressableScale
                 style={[styles.secondaryBtn, styles.actionRowBtn]}
                 contentStyle={styles.btnInner}
                 onPress={confirmCancel}
-                disabled={replacing}>
+                disabled={replacing}
+              >
                 <Text style={[styles.secondaryBtnText, {color: colors.danger}]}>
                   Cancel Payment
                 </Text>
@@ -247,13 +263,15 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
           <PressableScale
             style={styles.secondaryBtn}
             contentStyle={styles.btnInner}
-            onPress={checkAgain}>
+            onPress={checkAgain}
+          >
             <Text style={styles.secondaryBtnText}>Check Again</Text>
           </PressableScale>
           <PressableScale
             style={styles.primaryBtn}
             contentStyle={styles.btnInner}
-            onPress={() => navigation.popToTop()}>
+            onPress={() => navigation.popToTop()}
+          >
             <Text style={styles.primaryBtnText}>Done</Text>
           </PressableScale>
         </View>
@@ -274,7 +292,8 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
           <PressableScale
             style={styles.primaryBtn}
             contentStyle={styles.btnInner}
-            onPress={() => navigation.popToTop()}>
+            onPress={() => navigation.popToTop()}
+          >
             <Text style={styles.primaryBtnText}>Done</Text>
           </PressableScale>
         </View>
@@ -285,19 +304,33 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
   const rows: {k: string; v: string; sub?: string}[] = [
     {k: 'From', v: fromParty.primary, sub: fromParty.secondary},
     {k: 'To', v: toParty.primary, sub: toParty.secondary},
-    {k: 'Network', v: `Solana ${CLUSTER}`},
+    {k: 'Network', v: `Solana ${record?.cluster || CLUSTER}`},
+    {k: 'Payment method', v: record ? paymentMethodLabel(record) : 'Unknown'},
     {k: 'Time', v: timestampLabel},
   ];
   if (isRealTxHash) {
-    rows.push({k: 'Reference', v: truncateAddress(txHash, 6, 5)});
+    rows.push({k: 'Transaction hash', v: txHash});
   }
+  if (record?.reference)
+    rows.push({k: 'Request reference', v: record.reference});
+  if (record?.mint) rows.push({k: 'Token mint', v: record.mint});
+  if (record?.counterpartyUsernameSource === 'current')
+    rows.push({k: 'Username lookup', v: 'Current registered handle'});
+  if (record?.counterpartyKind === 'token-account')
+    rows.push({k: 'Counterparty', v: 'Token account; owner unavailable'});
+  if (record?.counterpartyKind === 'mint-authority')
+    rows.push({k: 'Counterparty', v: 'Token mint authority'});
+  record?.relatedAddresses?.forEach((value, index) =>
+    rows.push({k: `Related account ${index + 1}`, v: value})
+  );
 
   return (
     <View style={[styles.container, {paddingTop: insets.top + 8}]}>
       {background}
       <ScrollView
         contentContainerStyle={[styles.scrollContent, {paddingBottom: 16}]}
-        showsVerticalScrollIndicator={false}>
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.hero}>
           <SuccessBurst
             colors={['#30D158', '#30D158']}
@@ -309,7 +342,8 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
           <Text
             style={[styles.bigAmount, {color: amountColor}]}
             numberOfLines={1}
-            adjustsFontSizeToFit>
+            adjustsFontSizeToFit
+          >
             {isReceived ? '+' : '−'}
             {amount}
             <Text style={styles.bigUnit}> {displaySymbol}</Text>
@@ -324,13 +358,18 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
           {rows.map((r, i) => (
             <View
               key={r.k}
-              style={[styles.ticketRow, i > 0 && styles.ticketRowBorder]}>
+              style={[styles.ticketRow, i > 0 && styles.ticketRowBorder]}
+            >
               <Text style={styles.ticketKey}>{r.k}</Text>
               <View style={styles.ticketValWrap}>
-                <Text style={styles.ticketVal} numberOfLines={1}>
+                <Text selectable style={styles.ticketVal}>
                   {r.v}
                 </Text>
-                {!!r.sub && <Text style={styles.ticketSub}>{r.sub}</Text>}
+                {!!r.sub && (
+                  <Text selectable style={styles.ticketSub}>
+                    {r.sub}
+                  </Text>
+                )}
               </View>
             </View>
           ))}
@@ -339,7 +378,8 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
         {isRealTxHash && (
           <PressableScale
             onPress={openExplorer}
-            contentStyle={styles.explorerLink}>
+            contentStyle={styles.explorerLink}
+          >
             <Text style={styles.explorerLinkText}>View on explorer</Text>
             <ExternalLinkIcon size={14} color={colors.accent} />
           </PressableScale>
@@ -350,7 +390,8 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
         <PressableScale
           style={styles.primaryBtn}
           contentStyle={styles.btnInner}
-          onPress={() => navigation.popToTop()}>
+          onPress={() => navigation.popToTop()}
+        >
           <Text style={styles.primaryBtnText}>Done</Text>
         </PressableScale>
       </View>
@@ -367,7 +408,7 @@ function PendingPulse({accent}: {accent: string}) {
         duration: 1600,
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
-      }),
+      })
     );
     loop.start();
     return () => loop.stop();
@@ -401,7 +442,8 @@ function PendingPulse({accent}: {accent: string}) {
         height: 200,
         alignItems: 'center',
         justifyContent: 'center',
-      }}>
+      }}
+    >
       {ring(0)}
       {ring(0.5)}
       <View
@@ -413,13 +455,13 @@ function PendingPulse({accent}: {accent: string}) {
           backgroundColor: '#0A84FF',
           alignItems: 'center',
           justifyContent: 'center',
-        }}>
+        }}
+      >
         <ContactlessWave size={38} color="#FFFFFF" />
       </View>
     </View>
   );
 }
-
 function createStyles(colors: AppColors) {
   return StyleSheet.create({
     container: {flex: 1, backgroundColor: colors.background},

@@ -70,7 +70,7 @@ export default function ReceiveTapScreen({navigation}: Props) {
         address,
         activeRequest?.amount || '',
         activeRequest?.mint || null,
-        activeRequest?.fiatAmount,
+        activeRequest?.fiatAmount
       );
       setIntent(request);
       setSessionState('searching');
@@ -85,7 +85,7 @@ export default function ReceiveTapScreen({navigation}: Props) {
           void lease.stop();
         }
       }, Math.max(0, request.expiresAt - Date.now()));
-      const app = AppState.addEventListener('change', (state) => {
+      const app = AppState.addEventListener('change', state => {
         if (state !== 'active') {
           stop();
           if (live) {
@@ -110,22 +110,25 @@ export default function ReceiveTapScreen({navigation}: Props) {
       void (async () => {
         while (live && !controller.signal.aborted) {
           try {
-            await waitForIncomingPayment(request, controller.signal, (row) => {
+            await waitForIncomingPayment(request, controller.signal, row => {
               if (!live) return;
               setSessionState('received');
               void lease.stop();
               navigateTimer = setTimeout(() => {
                 if (live)
-                  navigation.replace('TransactionStatus', {recordId: row.id});
+                  navigation.replace('TransactionStatus', {
+                    recordId: row.id,
+                    celebrate: true,
+                  });
               }, 500);
             });
             return;
           } catch {
             if (live)
               setHint(
-                'Checking settlement. Check History if this takes longer than expected.',
+                'Checking settlement. Check History if this takes longer than expected.'
               );
-            await new Promise((resolve) => setTimeout(resolve, 2000));
+            await new Promise(resolve => setTimeout(resolve, 2000));
           }
         }
       })();
@@ -138,7 +141,7 @@ export default function ReceiveTapScreen({navigation}: Props) {
       };
       // Restart deliberately acquires a new native lease and unique reference.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [address, activeRequest, sessionAttempt, navigation]),
+    }, [address, activeRequest, sessionAttempt, navigation])
   );
   const handleApplyRequest = async () => {
     if (applying.current) return;
@@ -149,7 +152,7 @@ export default function ReceiveTapScreen({navigation}: Props) {
         raw &&
         !validateAmount(
           raw,
-          requestTokenInput === 'SOL' ? 9 : requestTokenInput === 'INR' ? 2 : 6,
+          requestTokenInput === 'SOL' ? 9 : requestTokenInput === 'INR' ? 2 : 6
         ).valid
       )
         throw new Error('Enter a valid positive amount.');
@@ -191,7 +194,8 @@ export default function ReceiveTapScreen({navigation}: Props) {
               <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel="Restart receive session"
-                onPress={() => setSessionAttempt((attempt) => attempt + 1)}>
+                onPress={() => setSessionAttempt(attempt => attempt + 1)}
+              >
                 <Text style={styles.restart}>Restart receive session</Text>
               </PressableScale>
             )}
@@ -199,7 +203,7 @@ export default function ReceiveTapScreen({navigation}: Props) {
               (requestEditorOpen ? (
                 <View style={styles.requestCard}>
                   <View style={styles.tokenRow}>
-                    {tokenSymbols.map((sym) => {
+                    {tokenSymbols.map(sym => {
                       const selected = sym === requestTokenInput;
                       return (
                         <TouchableOpacity
@@ -209,12 +213,14 @@ export default function ReceiveTapScreen({navigation}: Props) {
                             selected && styles.tokenChipSelected,
                           ]}
                           onPress={() => setRequestTokenInput(sym)}
-                          activeOpacity={0.7}>
+                          activeOpacity={0.7}
+                        >
                           <Text
                             style={[
                               styles.tokenChipText,
                               selected && styles.tokenChipTextSelected,
-                            ]}>
+                            ]}
+                          >
                             {sym}
                           </Text>
                         </TouchableOpacity>
@@ -233,7 +239,8 @@ export default function ReceiveTapScreen({navigation}: Props) {
                     <TouchableOpacity
                       style={styles.applyBtn}
                       onPress={handleApplyRequest}
-                      activeOpacity={0.8}>
+                      activeOpacity={0.8}
+                    >
                       <Text style={styles.applyBtnText}>Set</Text>
                     </TouchableOpacity>
                   </View>
@@ -242,7 +249,8 @@ export default function ReceiveTapScreen({navigation}: Props) {
                 <TouchableOpacity
                   style={styles.requestToggle}
                   onPress={() => setRequestEditorOpen(true)}
-                  activeOpacity={0.7}>
+                  activeOpacity={0.7}
+                >
                   <Text style={styles.requestToggleText}>
                     {activeRequest?.amount
                       ? `Requesting ${activeRequest.amount} ${
@@ -259,7 +267,8 @@ export default function ReceiveTapScreen({navigation}: Props) {
             {intent && (
               <TouchableOpacity
                 style={styles.requestToggle}
-                onPress={() => setQrVisible(true)}>
+                onPress={() => setQrVisible(true)}
+              >
                 <Text style={styles.requestToggleText}>Show Payment QR</Text>
               </TouchableOpacity>
             )}
@@ -268,7 +277,8 @@ export default function ReceiveTapScreen({navigation}: Props) {
                 style={styles.walletHint}
                 onPress={() =>
                   void Linking.openURL('https://www.coingecko.com/en/api')
-                }>
+                }
+              >
                 Price data provided by CoinGecko
               </Text>
             )}
@@ -285,14 +295,16 @@ export default function ReceiveTapScreen({navigation}: Props) {
         visible={qrVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => setQrVisible(false)}>
+        onRequestClose={() => setQrVisible(false)}
+      >
         <View
           style={{
             flex: 1,
             backgroundColor: 'rgba(0,0,0,0.65)',
             justifyContent: 'center',
             padding: 24,
-          }}>
+          }}
+        >
           <View
             style={[
               styles.requestCard,
@@ -301,7 +313,8 @@ export default function ReceiveTapScreen({navigation}: Props) {
                 padding: 24,
                 alignItems: 'center',
               },
-            ]}>
+            ]}
+          >
             <Text style={[styles.requestToggleText, {marginBottom: 20}]}>
               Solana payment request
             </Text>
@@ -314,7 +327,8 @@ export default function ReceiveTapScreen({navigation}: Props) {
             )}
             <TouchableOpacity
               style={styles.requestToggle}
-              onPress={() => setQrVisible(false)}>
+              onPress={() => setQrVisible(false)}
+            >
               <Text style={styles.requestToggleText}>Close</Text>
             </TouchableOpacity>
           </View>
@@ -331,7 +345,6 @@ export default function ReceiveTapScreen({navigation}: Props) {
     </View>
   );
 }
-
 function createStyles(colors: AppColors) {
   return StyleSheet.create({
   root: {
