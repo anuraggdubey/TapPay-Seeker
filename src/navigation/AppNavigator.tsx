@@ -28,7 +28,6 @@ import TransactionHistoryScreen from '../screens/TransactionHistoryScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import AccountInfoScreen from '../screens/AccountInfoScreen';
 import AboutScreen from '../screens/AboutScreen';
-import PasskeyRecoveryScreen from '../screens/PasskeyRecoveryScreen';
 import NetworkScreen from '../screens/NetworkScreen';
 import {useWallet} from '../context/WalletContext';
 import {useTheme} from '../context/ThemeContext';
@@ -46,22 +45,9 @@ export type RootStackParamList = {
   MainTabs: undefined;
   SendTap: undefined;
   ReceiveTap: undefined;
-  SendPayment: undefined;
-  TransactionStatus: {
-    txHash: string;
-    amount: string;
-    recipient: string;
-    direction?: 'sent' | 'received';
-    counterpartyUsername?: string;
-    waitForBalance?: boolean;
-    expectedAmountWei?: string;
-    tokenSymbol?: string;
-    /** When opening from History, prefer the stored outcome over live waiting UI */
-    initialStatus?: 'confirmed' | 'pending' | 'failed' | 'dropped' | 'cancelled';
-    completedAt?: string;
-  };
+  SendPayment: {intent?: import('../types/payment').PaymentIntent} | undefined;
+  TransactionStatus: {recordId: string};
   AccountInfo: undefined;
-  PasskeyRecovery: undefined;
   AboutTapPay: undefined;
   NetworkInfo: undefined;
   History: undefined;
@@ -196,7 +182,7 @@ function MainTabs() {
 }
 
 export default function AppNavigator() {
-  const {isInitialized, backupVerified, isLoading} = useWallet();
+  const {isInitialized, isLoading} = useWallet();
   const {colors, glass, isDark} = useTheme();
 
   const navTheme = useMemo(
@@ -222,7 +208,8 @@ export default function AppNavigator() {
     <NavigationContainer theme={navTheme}>
       <Stack.Navigator
         // A wallet whose recovery phrase is not yet backed up must finish onboarding first.
-        initialRouteName={isInitialized && backupVerified ? 'MainTabs' : 'WalletSetup'}
+        key={isInitialized ? 'connected' : 'disconnected'}
+        initialRouteName={isInitialized ? 'MainTabs' : 'WalletSetup'}
         screenOptions={{
           headerStyle: {backgroundColor: colors.background},
           headerTintColor: colors.accent,
@@ -269,11 +256,6 @@ export default function AppNavigator() {
           name="AccountInfo"
           component={AccountInfoScreen}
           options={{title: 'Account Info', headerBackTitle: 'Back'}}
-        />
-        <Stack.Screen
-          name="PasskeyRecovery"
-          component={PasskeyRecoveryScreen}
-          options={{title: 'Passkey Recovery', headerBackTitle: 'Back'}}
         />
         <Stack.Screen
           name="AboutTapPay"
