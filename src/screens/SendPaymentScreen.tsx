@@ -92,10 +92,21 @@ export default function SendPaymentScreen({navigation}: Props) {
   }, [navigation, resolvedAddress, isPayTab]);
   useEffect(() => {
     const requestedMode = (route.params as {mode?: PayMode} | undefined)?.mode;
-    if (requestedMode) setMode(requestedMode);
+    if (requestedMode) {
+      setMode(requestedMode);
+      setResolvedAddress(null);
+      setResolvedUsername(null);
+      setRequestIntent(null);
+      setPreview(null);
+      setEstimatedFee(null);
+      setAmount('');
+    }
     const incoming = (route.params as {intent?: PaymentIntent} | undefined)
       ?.intent;
     if (incoming) {
+      setResolvedUsername(null);
+      setEstimatedFee(null);
+      setConfirmModalVisible(false);
       setRequestIntent(incoming);
       setResolvedAddress(incoming.recipient);
       setAmount(incoming.amount);
@@ -113,6 +124,7 @@ export default function SendPaymentScreen({navigation}: Props) {
     setAmount('');
     setPreview(null);
     setRequestIntent(null);
+    setEstimatedFee(null);
   };
   const clearResolved = () => {
     setResolvedAddress(null);
@@ -157,6 +169,9 @@ export default function SendPaymentScreen({navigation}: Props) {
         );
         return;
       }
+      setResolvedUsername(null);
+      setPreview(null);
+      setEstimatedFee(null);
       setRequestIntent(request);
       setResolvedAddress(request.recipient);
       setAmount(request.amount);
@@ -316,6 +331,7 @@ export default function SendPaymentScreen({navigation}: Props) {
                 onPress={() => {
                   if (!requestIntent) {
                     setSelectedToken(t.symbol);
+                    setEstimatedFee(null);
                     setPreview(null);
                   }
                 }}

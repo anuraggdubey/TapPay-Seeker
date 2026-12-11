@@ -34,17 +34,18 @@ npx react-native run-android   # needs a device or emulator
 
 npm test                 # Jest unit tests
 npm run lint             # ESLint
-npm run compile:contracts
-npm run test:contracts   # Hardhat tests
+npm run program:build
+npm run program:test     # compiled Anchor/LiteSVM tests
+npm run test:protocol    # request, settlement and IDL compatibility
 
 npm run web:dev          # marketing site (web/)
 ```
 
-Requirements: Node.js 22, JDK 17, Android SDK + NDK. Tap testing needs **two NFC-capable Android phones**; emulators cannot do Host Card Emulation.
+Requirements: Node.js 24+, JDK 17, Android SDK 36 / NDK 27.1.12297006; Anchor tooling is pinned in [ANCHOR_PROGRAM.md](./ANCHOR_PROGRAM.md). Tap testing needs **two NFC-capable Android phones**; emulators cannot do Host Card Emulation.
 
 **Need more details?** See the [README](../README.md) for the architecture and this folder for specs.
 
-For contract deployment, copy `.env.example` to `.env` and use a **throwaway deployer key**. Never use a key that holds real funds, and never commit `.env`.
+For local configuration, copy `.env.example` to `.env`; provider keys belong only in the server environment. Program deployment uses an isolated ignored devnet keypair and the guarded commands in [ANCHOR_PROGRAM.md](./ANCHOR_PROGRAM.md). Never use a mainnet key or commit `.env`. The program is already deployed; client changes do not require redeployment.
 
 ## Development Workflow
 
@@ -54,18 +55,18 @@ For contract deployment, copy `.env.example` to `.env` and use a **throwaway dep
 |:-----------------|:-----|:-----------|
 | App UI and screens | `src/screens/`, `src/components/`, `src/theme/` | `npm test`, run on a device in dark and light mode |
 | Wallet, NFC, payments | `src/services/` | `npm test`, test on two real phones |
-| Smart contracts | `contracts/`, `test/` | `npm run test:contracts` |
+| Anchor payment program | `onchain/programs/`, `onchain/idl/` | `npm run program:verify` |
 | Marketing site | `web/` | `npm --prefix web run build` |
 | Identity service | `supabase/` | the Supabase tests in CI |
-| Chain support (Base, Solana, Stellar, NEAR) | `src/config/`, `src/services/` | open an issue first; see below |
+| Solana devnet payments | `src/config/`, `src/services/` | `npm run test:protocol`, `npm test`, real devnet checks |
 
-New chains are added through the chain adapter layer. Open an issue and agree on the approach with a maintainer before writing code.
+This build accepts Solana devnet only. Mainnet or another-chain rollout needs explicit maintainer approval; do not bypass the cluster guard.
 
 ### Project documentation
 
 - **[README.md](../README.md)** — product overview and setup
 - **[TapPay-Technical-Spec.md](./TapPay-Technical-Spec.md)** — product and architecture spec
-- **[SUPABASE_MAINNET.md](./SUPABASE_MAINNET.md)** — `@username` database migration guide
+- **[SUPABASE.md](./SUPABASE.md)** — deployed identity and gateway setup
 - **[BUILD_PLAN.md](./BUILD_PLAN.md)** — Seeker port
 
 ## Git Workflow
