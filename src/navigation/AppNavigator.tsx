@@ -4,13 +4,15 @@
  * 100% responsive across Google Pixel, Samsung One UI, Xiaomi/Redmi, and iOS.
  */
 
-import React, {useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   View,
   Text,
   StyleSheet,
+  Linking,
+  Alert,
 } from 'react-native';
-import {NavigationContainer, DefaultTheme, DarkTheme, useNavigation} from '@react-navigation/native';
+import {NavigationContainer, DefaultTheme, DarkTheme, useNavigation, useNavigationContainerRef} from '@react-navigation/native';
 import {createNativeStackNavigator, NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {
   createBottomTabNavigator,
@@ -29,6 +31,8 @@ import SettingsScreen from '../screens/SettingsScreen';
 import AccountInfoScreen from '../screens/AccountInfoScreen';
 import AboutScreen from '../screens/AboutScreen';
 import NetworkScreen from '../screens/NetworkScreen';
+import {decodePaymentRequest} from '../utils/apdu';
+import type {PaymentIntent} from '../types/payment';
 import {useWallet} from '../context/WalletContext';
 import {useTheme} from '../context/ThemeContext';
 import {HomeIcon, PayIcon, HistoryIcon, SettingsIcon} from '../components/AppIcons';
@@ -183,6 +187,26 @@ function MainTabs() {
 
 export default function AppNavigator() {
   const {isInitialized, isLoading} = useWallet();
+  const navRef = useNavigationContainerRef<RootStackParamList>();
+  const pendingLink = useRef<PaymentIntent | null>(null);
+  const openPending = useCallback(() => {
+    if (isInitialized && navRef.isReady() && pendingLink.current) {
+      const intent = pendingLink.current; pendingLink.current = null;
+      navRef.navigate('SendPayment', {intent});
+    }
+  }, [isInitialized, navRef]);
+  useEffect(() => {
+    const handle = (url: string | null | undefined) => {
+      if (!url?.startsWith('solana:')) return;
+      const intent = decodePaymentRequest(url);
+      if (!intent) {Alert.alert('Invalid payment request', 'The Solana request is expired, malformed or for another network.'); return;}
+      pendingLink.current = intent; openPending();
+    };
+    void Linking.getInitialURL().then(handle);
+    const sub = Linking.addEventListener('url', event => handle(event.url));
+    return () => sub.remove();
+  }, [openPending]);
+  useEffect(openPending, [openPending]);
   const {colors, glass, isDark} = useTheme();
 
   const navTheme = useMemo(
@@ -205,7 +229,7 @@ export default function AppNavigator() {
   }
 
   return (
-    <NavigationContainer theme={navTheme}>
+    <NavigationContainer ref={navRef} onReady={openPending} theme={navTheme}>
       <Stack.Navigator
         // A wallet whose recovery phrase is not yet backed up must finish onboarding first.
         key={isInitialized ? 'connected' : 'disconnected'}

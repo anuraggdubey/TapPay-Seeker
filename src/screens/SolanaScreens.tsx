@@ -330,6 +330,7 @@ export function SendPaymentScreen() {
       [],
     ),
   );
+  useEffect(() => {const sub = AppState.addEventListener('change', state => {if(state !== 'active') setScan(false);}); return () => sub.remove();}, []);
   const scanner = useCodeScanner({
     codeTypes: ['qr'],
     onCodeScanned: codes => {
