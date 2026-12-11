@@ -27,9 +27,9 @@ export const SecurityBento: React.FC = () => {
           <h2 className="phantom-section-title is-dark">
             Controlled by you,
             <br />
-            secured by <span style={{ display: 'inline-flex', verticalAlign: 'middle', padding: '0 8px' }}>
+            approved in <span style={{ display: 'inline-flex', verticalAlign: 'middle', padding: '0 8px' }}>
               <Lock size={48} color="#10B981" />
-            </span> Keystore.
+            </span> your wallet.
           </h2>
 
           <a
@@ -140,7 +140,7 @@ export const SecurityBento: React.FC = () => {
                     marginBottom: '12px',
                   }}
                 >
-                  ANDROID KEYSTORE
+                  WALLET AUTHORIZATION
                 </div>
                 <h3
                   style={{

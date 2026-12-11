@@ -1,3 +1,5 @@
+> Planning snapshot from before implementation. Current architecture and verified status are in README.md and checklist.md; old-chain references below describe the migration baseline.
+
 # Requirements
 
 Status of this repo against the Seeker track, what to add, remove, and change, and the API notes the port needs. The step order is [BUILD_PLAN.md](BUILD_PLAN.md). Rules are [hackathon.md](hackathon.md). The product is [IDEA.md](IDEA.md).

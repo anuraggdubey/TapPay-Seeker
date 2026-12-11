@@ -1,3 +1,5 @@
+> Planning snapshot from before implementation. Current architecture and verified status are in README.md and checklist.md; old-chain references below describe the migration baseline.
+
 # Build plan
 
 Port the phone app from the earlier EVM wallet to Solana, add CoinGecko, and ship a Seeker APK before **16 Dec 2026, 05:29 IST** (15 Dec 2026, 23:59:59 UTC).

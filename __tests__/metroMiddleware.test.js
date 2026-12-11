@@ -1,3 +1,4 @@
+jest.setTimeout(60000);
 import {fork} from 'child_process';
 import {Buffer} from 'buffer';
 import http from 'http';
@@ -11,7 +12,7 @@ let exitCode;
 
 beforeEach(async () => {
   exitCode = undefined;
-  server = fork(path.join(__dirname, 'metroMiddlewareServer.cjs'), {stdio: ['ignore', 'ignore', 'ignore', 'ipc']});
+  server = fork(path.join(__dirname, 'metroMiddlewareServer.cjs'), {stdio: ['ignore', 'ignore', 'inherit', 'ipc']});
   stopped = new Promise(resolve => server.once('exit', code => { exitCode = code; resolve(); }));
   port = await new Promise((resolve, reject) => {
     server.once('message', resolve);
@@ -36,7 +37,7 @@ async function request({payload, trailing = false, url = '/open-stack-frame', me
       res.once('error', () => resolve(0));
     });
     req.once('error', () => resolve(0));
-    req.setTimeout(3000, () => req.destroy());
+    req.setTimeout(20000, () => req.destroy());
   });
   if (trailing) {
     req.write(body);

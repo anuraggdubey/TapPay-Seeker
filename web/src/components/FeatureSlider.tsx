@@ -285,7 +285,7 @@ export const FeatureSlider: React.FC = () => {
                     marginBottom: '20px',
                   }}
                 >
-                  Settled on any chain in seconds.
+                  Verified settlement on Solana.
                 </h3>
               </div>
 

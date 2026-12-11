@@ -24,50 +24,55 @@ export default function AboutScreen(_props: Props) {
     <View style={styles.container}>
       <AmbientBackground />
       <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        <View style={styles.icon}>
-          <ContactlessWave size={44} color="#FFFFFF" />
+        <View style={styles.header}>
+          <View style={styles.icon}>
+            <ContactlessWave size={44} color="#FFFFFF" />
+          </View>
+          <Text style={styles.name}>TapPay</Text>
+          <Text style={styles.version}>Version 0.0.1</Text>
+          <Text style={styles.tagline}>
+            Tap to pay. Search to send. Powered by Solana.
+          </Text>
         </View>
-        <Text style={styles.name}>TapPay</Text>
-        <Text style={styles.version}>Version 0.0.1</Text>
-        <Text style={styles.tagline}>Tap to pay. Search to send. Powered by Monad.</Text>
-      </View>
 
-      <Group title="Features">
-        <Row
-          icon={{bg: tileColors.blue, glyph: '◉'}}
-          title="Contactless Tap to Pay"
-          subtitle="Send crypto by tapping phones over NFC"
-          chevron={false}
-        />
-        <Row
-          icon={{bg: tileColors.green, glyph: '@'}}
-          title="Username Pay"
-          subtitle="Pay human-readable TapPay handles"
-          chevron={false}
-        />
-        <Row
-          icon={{bg: tileColors.red, glyph: '⚿'}}
-          title="Hardware Keystore"
-          subtitle="Keys are protected by your phone's secure hardware"
-          chevron={false}
-        />
-        <Row
-          icon={{bg: tileColors.purple, glyph: '⚡'}}
-          title="Monad Speed"
-          subtitle="Sub-second finality, parallel EVM execution"
-          chevron={false}
-        />
-      </Group>
+        <Group title="Features">
+          <Row
+            icon={{bg: tileColors.blue, glyph: '◉'}}
+            title="Contactless Tap to Pay"
+            subtitle="Send crypto by tapping phones over NFC"
+            chevron={false}
+          />
+          <Row
+            icon={{bg: tileColors.green, glyph: '@'}}
+            title="Username Pay"
+            subtitle="Pay human-readable TapPay handles"
+            chevron={false}
+          />
+          <Row
+            icon={{bg: tileColors.red, glyph: '⚿'}}
+            title="Wallet Security"
+            subtitle="Your Solana wallet protects your keys and approvals"
+            chevron={false}
+          />
+          <Row
+            icon={{bg: tileColors.purple, glyph: '⚡'}}
+            title="Solana Speed"
+            subtitle="Fast settlement with verified Solana transfers"
+            chevron={false}
+          />
+        </Group>
 
-      <Group title="Security">
-        <Row title="Key Storage" value="Android Keystore" />
-        <Row title="Authentication" value="Biometric / Passcode" />
-        <Row title="Encryption" value="AES-GCM 256" />
-        <Row title="Data Policy" value="Keys stay on device" />
-      </Group>
+        <Group title="Security">
+          <Row title="Key Storage" value="Connected Wallet" />
+          <Row title="Authentication" value="Wallet Approval" />
+          <Row title="Encryption" value="AES-GCM 256" />
+          <Row title="Data Policy" value="Keys stay on device" />
+        </Group>
 
-      <Text style={styles.footer}>TapPay · Open-source contactless payments{'\n'}Built for the Monad ecosystem</Text>
+        <Text style={styles.footer}>
+          TapPay · Open-source contactless payments{'\n'}Built for the Solana
+          ecosystem
+        </Text>
       </ScrollView>
     </View>
   );

@@ -4,7 +4,15 @@
  */
 
 import React, {useState, useEffect, useCallback, useMemo} from 'react';
-import {View, Text, StyleSheet, SectionList, RefreshControl, TextInput} from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  SectionList,
+  RefreshControl,
+  Alert,
+  TextInput,
+} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
@@ -21,6 +29,7 @@ import {reconcilePendingTransactions} from '../services/txReconcile';
 import {triggerHaptic} from '../utils/haptics';
 import {truncateAddress} from '../utils/format';
 import {groupByDay} from '../utils/historyGroups';
+import {useWallet} from '../context/WalletContext';
 import {useTheme} from '../context/ThemeContext';
 import AmbientBackground from '../components/AmbientBackground';
 import PressableScale from '../components/PressableScale';
@@ -37,11 +46,14 @@ const FILTERS: Array<{key: FilterTab; label: string}> = [
 
 function timeOf(iso: string): string {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
+  return Number.isNaN(d.getTime())
+    ? ''
+    : d.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
 }
 
 export default function TransactionHistoryScreen() {
   const insets = useSafeAreaInsets();
+  const {address} = useWallet();
   const navigation = useNavigation<NavigationProp>();
   const {colors, isDark} = useTheme();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
@@ -51,32 +63,41 @@ export default function TransactionHistoryScreen() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const loadHistory = useCallback(() => {
-    setHistory(getTransactionHistory());
-  }, []);
+    setHistory(address ? getTransactionHistory(address) : []);
+  }, [address]);
 
   useEffect(() => {
-    initHistory().then(() => {
-      loadHistory();
-      reconcilePendingTransactions();
-    });
+    if (!address) {
+      setHistory([]);
+      return;
+    }
+    initHistory(address)
+      .then(() => {
+        loadHistory();
+        reconcilePendingTransactions(address);
+      })
+      .catch(() => {});
     const unsubscribe = subscribeHistory(() => loadHistory());
     return () => unsubscribe();
-  }, [loadHistory]);
+  }, [address, loadHistory]);
 
   const onRefresh = async () => {
     triggerHaptic.impactMedium();
     setRefreshing(true);
-    await reconcilePendingTransactions();
-    setTimeout(() => {
+    try {
+      if (address) await reconcilePendingTransactions(address);
       loadHistory();
+    } catch (error) {
+      Alert.alert('History refresh unavailable', (error as Error).message);
+    } finally {
       setRefreshing(false);
-    }, 400);
+    }
   };
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredHistory = useMemo(
     () =>
-      history.filter(tx => {
+      history.filter((tx) => {
         if (filter === 'sent' && tx.direction !== 'sent') {
           return false;
         }
@@ -89,29 +110,23 @@ export default function TransactionHistoryScreen() {
         return [
           tx.counterparty,
           tx.counterpartyUsername || '',
-          tx.txHash,
+          tx.signature,
           tx.direction,
           tx.status,
           tx.amount,
           getTxTokenSymbol(tx),
-        ].some(value => value.toLowerCase().includes(normalizedQuery));
+        ].some((value) => value.toLowerCase().includes(normalizedQuery));
       }),
     [history, filter, normalizedQuery],
   );
-  const sections = useMemo(() => groupByDay(filteredHistory), [filteredHistory]);
+  const sections = useMemo(
+    () => groupByDay(filteredHistory),
+    [filteredHistory],
+  );
 
   const openTx = (item: TransactionRecord) => {
     triggerHaptic.selection();
-    navigation.navigate('TransactionStatus', {
-      txHash: item.txHash,
-      amount: item.amount,
-      recipient: item.counterparty,
-      direction: item.direction,
-      counterpartyUsername: item.counterpartyUsername,
-      tokenSymbol: getTxTokenSymbol(item),
-      initialStatus: item.status,
-      completedAt: item.timestamp,
-    });
+    navigation.navigate('TransactionStatus', {recordId: item.id});
   };
 
   const renderItem = ({
@@ -130,7 +145,7 @@ export default function TransactionHistoryScreen() {
       ? `@${item.counterpartyUsername}`
       : truncateAddress(item.counterparty, 6, 4);
     const stuck = isStuck(item);
-    const notSent = item.status === 'dropped' || item.status === 'cancelled';
+    const notSent = item.status === 'expired';
     const statusColor =
       item.status === 'confirmed' || notSent
         ? colors.textMuted
@@ -141,18 +156,31 @@ export default function TransactionHistoryScreen() {
       confirmed: '',
       pending: stuck ? ' · Stuck' : ' · Pending',
       failed: ' · Failed',
-      dropped: ' · Not sent',
-      cancelled: ' · Cancelled',
+      expired: ' · Expired',
     }[item.status];
 
     return (
       <PressableScale
         scaleTo={0.99}
-        accessibilityLabel={`${isSent ? 'Sent to' : 'Received from'} ${counterparty}, ${item.amount} ${getTxTokenSymbol(item)}`}
+        accessibilityLabel={`${
+          isSent ? 'Sent to' : 'Received from'
+        } ${counterparty}, ${item.amount} ${getTxTokenSymbol(item)}`}
         onPress={() => openTx(item)}>
-        <View style={[styles.row, first && styles.rowFirst, last && styles.rowLast, !first && styles.rowDivider]}>
+        <View
+          style={[
+            styles.row,
+            first && styles.rowFirst,
+            last && styles.rowLast,
+            !first && styles.rowDivider,
+          ]}>
           <View style={styles.icon}>
-            <Text style={[styles.iconText, {color: isSent ? colors.text : colors.success}]}>{isSent ? '↑' : '↓'}</Text>
+            <Text
+              style={[
+                styles.iconText,
+                {color: isSent ? colors.text : colors.success},
+              ]}>
+              {isSent ? '↑' : '↓'}
+            </Text>
           </View>
           <View style={styles.meta}>
             <Text style={styles.name} numberOfLines={1}>
@@ -163,7 +191,12 @@ export default function TransactionHistoryScreen() {
               {statusLabel}
             </Text>
           </View>
-          <Text style={[styles.amount, !isSent && {color: colors.success}, (item.status === 'failed' || notSent) && styles.amountFailed]}>
+          <Text
+            style={[
+              styles.amount,
+              !isSent && {color: colors.success},
+              (item.status === 'failed' || notSent) && styles.amountFailed,
+            ]}>
             {isSent ? '−' : '+'}
             {item.amount} {getTxTokenSymbol(item)}
           </Text>
@@ -192,22 +225,34 @@ export default function TransactionHistoryScreen() {
             underlineColorAndroid="transparent"
           />
           {searchQuery.length > 0 && (
-            <PressableScale onPress={() => setSearchQuery('')} accessibilityLabel="Clear search" hitSlop={10}>
+            <PressableScale
+              onPress={() => setSearchQuery('')}
+              accessibilityLabel="Clear search"
+              hitSlop={10}>
               <Text style={styles.clear}>×</Text>
             </PressableScale>
           )}
         </View>
         <View style={styles.segment}>
-          {FILTERS.map(f => (
+          {FILTERS.map((f) => (
             <PressableScale
               key={f.key}
-              style={[styles.segmentItem, filter === f.key && styles.segmentActive]}
+              style={[
+                styles.segmentItem,
+                filter === f.key && styles.segmentActive,
+              ]}
               accessibilityState={{selected: filter === f.key}}
               onPress={() => {
                 triggerHaptic.selection();
                 setFilter(f.key);
               }}>
-              <Text style={[styles.segmentText, filter === f.key && styles.segmentTextActive]}>{f.label}</Text>
+              <Text
+                style={[
+                  styles.segmentText,
+                  filter === f.key && styles.segmentTextActive,
+                ]}>
+                {f.label}
+              </Text>
             </PressableScale>
           ))}
         </View>
@@ -222,10 +267,10 @@ export default function TransactionHistoryScreen() {
             {normalizedQuery
               ? 'No Results'
               : filter === 'all'
-                ? 'No Transactions'
-                : filter === 'sent'
-                  ? 'Nothing Sent Yet'
-                  : 'Nothing Received Yet'}
+              ? 'No Transactions'
+              : filter === 'sent'
+              ? 'Nothing Sent Yet'
+              : 'Nothing Received Yet'}
           </Text>
           <Text style={styles.emptyHint}>
             {normalizedQuery
@@ -237,9 +282,14 @@ export default function TransactionHistoryScreen() {
         <SectionList
           sections={sections}
           renderItem={renderItem}
-          renderSectionHeader={({section}) => <Text style={styles.sectionTitle}>{section.title}</Text>}
-          keyExtractor={item => item.id}
-          contentContainerStyle={[styles.list, {paddingBottom: insets.bottom + 120}]}
+          renderSectionHeader={({section}) => (
+            <Text style={styles.sectionTitle}>{section.title}</Text>
+          )}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={[
+            styles.list,
+            {paddingBottom: insets.bottom + 120},
+          ]}
           showsVerticalScrollIndicator={false}
           stickySectionHeadersEnabled={false}
           refreshControl={

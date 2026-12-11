@@ -1,8 +1,3 @@
-/**
- * TransactionStatusScreen — Pending/confirmed/failed with Monad receipt polling
- * Confirmed UI inspired by Glow-style Sent/Received receipt.
- */
-
 import React, {useState, useEffect, useRef, useMemo, useCallback} from 'react';
 import {
   View,
@@ -18,12 +13,17 @@ import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {RouteProp} from '@react-navigation/native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {RootStackParamList} from '../navigation/AppNavigator';
-import {getExplorerTxUrl} from '../config/monad';
+import {getExplorerTxUrl, CLUSTER} from '../config/solana';
 import {truncateAddress} from '../utils/format';
-import {waitForReceipt, getBalance, replacePendingTransaction, ReplaceMode} from '../services/wallet';
 import {useWallet} from '../context/WalletContext';
 import {triggerHaptic} from '../utils/haptics';
-import {replaceTransaction, updateTransactionStatus} from '../services/history';
+import {
+  getTransactionHistory,
+  initHistory,
+  subscribeHistory,
+} from '../services/history';
+import {reconcilePendingTransactions} from '../services/txReconcile';
+import type {PaymentRecord} from '../types/payment';
 import {ExternalLinkIcon, ContactlessWave} from '../components/AppIcons';
 import PressableScale from '../components/PressableScale';
 import AmbientBackground from '../components/AmbientBackground';
@@ -31,303 +31,126 @@ import SuccessBurst from '../components/SuccessBurst';
 import {playSound} from '../utils/sounds';
 import {useTheme} from '../context/ThemeContext';
 import type {AppColors} from '../theme';
-import {getTokenBySymbol} from '../config/tokens';
-
 type Props = {
-  navigation: NativeStackNavigationProp<RootStackParamList, 'TransactionStatus'>;
+  navigation: NativeStackNavigationProp<
+    RootStackParamList,
+    'TransactionStatus'
+  >;
   route: RouteProp<RootStackParamList, 'TransactionStatus'>;
 };
-
 export default function TransactionStatusScreen({navigation, route}: Props) {
-  const {
-    txHash,
-    amount,
-    recipient,
-    direction = 'sent',
-    counterpartyUsername,
-    waitForBalance,
-    expectedAmountWei,
-    tokenSymbol = 'MON',
-    initialStatus,
-    completedAt: completedAtParam,
-  } = route.params;
-  const {address, username, balance, refreshBalance} = useWallet();
-  const {colors} = useTheme();
+  const {address, username, refresh} = useWallet(),
+    {colors} = useTheme(),
+    insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const insets = useSafeAreaInsets();
-  // 'delayed' = no receipt yet after waiting. It is NOT a failure: the payment may still confirm.
-  // Dropped / cancelled rows from History render their own final state (see notSent below).
-  const [status, setStatus] = useState<'pending' | 'delayed' | 'confirmed' | 'failed'>(
-    initialStatus === 'dropped' || initialStatus === 'cancelled' ? 'pending' : initialStatus ?? 'pending',
+  const getRecord = useCallback(
+    () =>
+      address
+        ? getTransactionHistory(address).find(
+            (item) => item.id === route.params.recordId,
+          )
+        : undefined,
+    [address, route.params.recordId],
   );
-  const [attempt, setAttempt] = useState(0);
-  const [replacing, setReplacing] = useState(false);
-  const notSent = initialStatus === 'dropped' || initialStatus === 'cancelled';
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const checkmarkScale = useRef(
-    new Animated.Value(initialStatus === 'confirmed' ? 1 : 0),
-  ).current;
-  const completedAt = useRef(
-    completedAtParam ? new Date(completedAtParam) : new Date(),
-  ).current;
-
-  const isRealTxHash =
-    txHash &&
-    !txHash.startsWith('0x...') &&
-    txHash !== 'pending' &&
-    !txHash.startsWith('tap-');
-
-  const isReceived = direction === 'received';
-
+  const [record, setRecord] = useState<PaymentRecord | undefined>(getRecord),
+    [lookupError, setLookupError] = useState(''),
+    [delayed, setDelayed] = useState(false);
+  const initialStatus = useRef(getRecord()?.status).current;
+  const status =
+    record?.status === 'confirmed'
+      ? 'confirmed'
+      : record?.status === 'failed' || lookupError
+      ? 'failed'
+      : delayed
+      ? 'delayed'
+      : 'pending';
+  const notSent = record?.status === 'expired',
+    isReceived = record?.direction === 'received';
+  const amount = record?.amount || '…',
+    displaySymbol = record?.tokenSymbol || 'SOL',
+    txHash = record?.signature || '',
+    isRealTxHash = !!txHash;
+  const errorMessage = record?.error || lookupError;
+  const own = {
+    primary: username ? `@${username}` : truncateAddress(address || '', 6, 4),
+    secondary: username ? address || '' : undefined,
+  };
+  const other = {
+    primary: record?.counterpartyUsername
+      ? `@${record.counterpartyUsername}`
+      : truncateAddress(record?.counterparty || '', 6, 4),
+    secondary: record?.counterpartyUsername ? record.counterparty : undefined,
+  };
+  const fromParty = isReceived ? other : own,
+    toParty = isReceived ? own : other;
+  const timestampLabel = new Date(
+    record?.confirmedAt || record?.timestamp || Date.now(),
+  ).toLocaleString();
+  const amountColor = isReceived ? colors.success : colors.text;
+  const canReplace = false,
+    replacing = false;
+  const noReplacement = () =>
+    Alert.alert(
+      'Payment already submitted',
+      'A broadcast Solana payment cannot be cancelled or replaced from this screen. Check its verified status before retrying.',
+    );
+  const confirmSpeedUp = noReplacement,
+    confirmCancel = noReplacement;
+  const openExplorer = () => {
+    if (txHash) void Linking.openURL(getExplorerTxUrl(txHash));
+  };
+  const checkAgain = async () => {
+    if (!address) return;
+    setDelayed(false);
+    try {
+      await reconcilePendingTransactions(address);
+      setRecord(getRecord());
+    } catch (error) {
+      Alert.alert('Status unavailable', (error as Error).message);
+    }
+  };
+  const successPlayed = useRef(false);
+  const onSuccessStart = () => {
+    if (!successPlayed.current && initialStatus !== 'confirmed') {
+      successPlayed.current = true;
+      triggerHaptic.notificationSuccess();
+      playSound('pay_success');
+    }
+  };
   useEffect(() => {
     navigation.setOptions({headerShown: false});
   }, [navigation]);
-
-  const markConfirmed = useCallback(() => {
-    triggerHaptic.notificationSuccess();
-    if (isRealTxHash) {
-      updateTransactionStatus(txHash, 'confirmed');
-    }
-    setStatus('confirmed');
-    Animated.spring(checkmarkScale, {
-      toValue: 1,
-      friction: 4,
-      tension: 60,
-      useNativeDriver: true,
-    }).start();
-    refreshBalance();
-  }, [isRealTxHash, txHash, checkmarkScale, refreshBalance]);
-
-  // Timed out without a receipt: keep the history row pending (it is reconciled later).
-  const markDelayed = () => {
-    setStatus('delayed');
-  };
-
-  const checkAgain = () => {
-    triggerHaptic.selection();
-    setStatus('pending');
-    setAttempt(n => n + 1);
-  };
-
-  const markFailed = useCallback((message: string) => {
-    triggerHaptic.notificationError();
-    if (isRealTxHash) {
-      updateTransactionStatus(txHash, 'failed');
-    }
-    setStatus('failed');
-    setErrorMessage(message);
-  }, [isRealTxHash, txHash]);
-
   useEffect(() => {
-    // History / already-finalized txs: show the stored outcome, don't re-enter waiting UI.
-    if (initialStatus === 'confirmed' || initialStatus === 'failed' || notSent) {
-      if (initialStatus === 'confirmed' && checkmarkScale) {
-        checkmarkScale.setValue(1);
-      }
+    if (!address) return;
+    const update = () => setRecord(getRecord());
+    const off = subscribeHistory(update);
+    void initHistory(address)
+      .then(() => {
+        update();
+        if (!getRecord()) setLookupError('Receipt unavailable on this device.');
+      })
+      .catch((error) => setLookupError(error.message));
+    return off;
+  }, [address, getRecord]);
+  useEffect(() => {
+    if (
+      !address ||
+      record?.status === 'confirmed' ||
+      record?.status === 'failed'
+    )
       return;
-    }
-
-    let isMounted = true;
-
-    (async () => {
-      if (waitForBalance && address && expectedAmountWei) {
-        const expected = BigInt(expectedAmountWei);
-        const baseline = balance;
-        const deadline = Date.now() + 30_000;
-
-        while (Date.now() < deadline && isMounted) {
-          try {
-            const current = await getBalance(address);
-            if (current >= baseline + expected) {
-              if (isMounted) {
-                markConfirmed();
-              }
-              return;
-            }
-          } catch {
-            // Continue polling
-          }
-          await new Promise(resolve => setTimeout(resolve, 2000));
-        }
-
-        if (isMounted) {
-          markDelayed();
-        }
-        return;
-      }
-
-      if (!isRealTxHash) {
-        // Receiver tap flow already confirmed via balance poll before navigate
-        // (placeholder hash like "tap-payment" — no on-chain receipt to wait on).
-        if (txHash?.startsWith('tap-')) {
-          markConfirmed();
-        }
-        return;
-      }
-
-      try {
-        const result = await waitForReceipt(txHash);
-        if (!isMounted) {
-          return;
-        }
-
-        if (result.confirmed) {
-          markConfirmed();
-        } else if (result.reverted) {
-          // A reverted receipt is the only authoritative failure.
-          markFailed(result.error || 'Transaction reverted');
-        } else {
-          markDelayed();
-        }
-      } catch {
-        // Could not reach the network: nothing is known, so do not report a failure.
-        if (isMounted) {
-          markDelayed();
-        }
-      }
-    })();
-
+    const timer = setInterval(() => {
+      void reconcilePendingTransactions(address).catch(() => {});
+    }, 3000);
+    const late = setTimeout(() => setDelayed(true), 30000);
     return () => {
-      isMounted = false;
+      clearInterval(timer);
+      clearTimeout(late);
     };
-  }, [txHash, waitForBalance, expectedAmountWei, address, balance, refreshBalance, initialStatus, notSent, attempt, checkmarkScale, isRealTxHash, markConfirmed, markFailed]);
-
-  // A sent payment with no receipt yet can be replaced (same nonce, higher fee): sped up, or
-  // cancelled with a 0-value transfer to this wallet. Whichever is mined first wins.
-  const canReplace = !isReceived && isRealTxHash;
-
-  const replace = async (mode: ReplaceMode) => {
-    if (replacing) {
-      return;
-    }
-    setReplacing(true);
-    const result = await replacePendingTransaction(txHash, mode);
-    if (!result.txHash || result.nonce === undefined) {
-      setReplacing(false);
-      triggerHaptic.notificationError();
-      Alert.alert(mode === 'cancel' ? 'Could not cancel' : 'Could not speed up', result.error || 'Please try again.');
-      return;
-    }
-    replaceTransaction(txHash, result.txHash, mode, result.nonce);
-    triggerHaptic.notificationSuccess();
-    if (mode === 'speedup') {
-      navigation.replace('TransactionStatus', {...route.params, txHash: result.txHash, initialStatus: 'pending'});
-      return;
-    }
-    setReplacing(false);
-    Alert.alert(
-      'Cancellation sent',
-      'If the network confirms the cancellation first, this payment is not sent and only a small network fee is used. Activity will show the result.',
-      [{text: 'OK', onPress: () => navigation.popToTop()}],
-    );
-  };
-
-  const confirmSpeedUp = () => {
-    triggerHaptic.selection();
-    Alert.alert(
-      'Speed up this payment?',
-      `The same payment of ${amount} ${tokenSymbol} to ${truncateAddress(recipient, 6, 4)} is sent again with a higher network fee. Only one of them can go through.`,
-      [
-        {text: 'Not now', style: 'cancel'},
-        {text: 'Speed Up', onPress: () => replace('speedup')},
-      ],
-    );
-  };
-
-  const confirmCancel = () => {
-    triggerHaptic.selection();
-    Alert.alert(
-      'Cancel this payment?',
-      'TapPay sends a replacement that cancels it, for a small network fee. If the payment is confirmed first, it cannot be cancelled.',
-      [
-        {text: 'Keep Waiting', style: 'cancel'},
-        {text: 'Cancel Payment', style: 'destructive', onPress: () => replace('cancel')},
-      ],
-    );
-  };
-
-  const openExplorer = () => {
-    if (isRealTxHash) {
-      Linking.openURL(getExplorerTxUrl(txHash));
-    }
-  };
-
-  const isUnknownRecipient =
-    !recipient ||
-    recipient.startsWith('Unknown') ||
-    !recipient.startsWith('0x');
-
-  const counterpartyPrimary = counterpartyUsername
-    ? `@${counterpartyUsername}`
-    : isUnknownRecipient
-    ? recipient || 'Unknown'
-    : truncateAddress(recipient, 6, 5);
-
-  const counterpartySecondary =
-    counterpartyUsername && !isUnknownRecipient && recipient.startsWith('0x')
-      ? truncateAddress(recipient, 6, 5)
-      : undefined;
-
-  const selfPrimary = username
-    ? `@${username}`
-    : address
-    ? truncateAddress(address, 6, 5)
-    : 'You';
-  const selfSecondary =
-    username && address ? truncateAddress(address, 6, 5) : undefined;
-
-  const fromParty = isReceived
-    ? {
-        primary: counterpartyPrimary,
-        secondary: counterpartySecondary,
-      }
-    : {
-        primary: selfPrimary,
-        secondary: selfSecondary,
-      };
-
-  const toParty = isReceived
-    ? {
-        primary: selfPrimary,
-        secondary: selfSecondary,
-      }
-    : {
-        primary: counterpartyPrimary,
-        secondary: counterpartySecondary,
-      };
-
-  const timestampLabel = useMemo(() => {
-    return completedAt.toLocaleString([], {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-    });
-  }, [completedAt]);
-
-  const tokenInfo = getTokenBySymbol(tokenSymbol);
-  const displaySymbol = tokenInfo?.symbol || 'MON';
-
-  const sentAmountColor = colors.text;
-  const amountColor = isReceived ? colors.success : sentAmountColor;
-
-  const onSuccessStart = useCallback(() => {
-    // Replaying a stored receipt from History should stay quiet.
-    if (initialStatus === 'confirmed') {
-      return;
-    }
-    playSound('pay_success');
-  }, [initialStatus]);
-
-  const onFailedStart = useRef(false);
+  }, [address, record?.status]);
   useEffect(() => {
-    if (status === 'failed' && !onFailedStart.current && initialStatus !== 'failed') {
-      onFailedStart.current = true;
-      playSound('pay_fail');
-    }
-  }, [status, initialStatus]);
-
+    if (status === 'confirmed') void refresh();
+  }, [status, refresh]);
   const background = <AmbientBackground />;
 
   if (notSent) {
@@ -335,13 +158,10 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
       <View style={[styles.container, {paddingTop: insets.top + 40}]}>
         {background}
         <View style={styles.centerState}>
-          <Text style={styles.stateTitle}>
-            {initialStatus === 'cancelled' ? 'Payment cancelled' : 'Payment not sent'}
-          </Text>
+          <Text style={styles.stateTitle}>Payment request expired</Text>
           <Text style={styles.stateHint}>
-            {initialStatus === 'cancelled'
-              ? 'The cancellation was confirmed, so this payment was not sent. Only the network fee for the cancellation was charged.'
-              : 'The network never confirmed this payment, so no money left your wallet. You can send it again.'}
+            The request or transaction validity window has expired. Check
+            History before attempting another payment.
           </Text>
           <View style={styles.amountChip}>
             <Text style={styles.amountChipText}>
@@ -350,7 +170,10 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
           </View>
         </View>
         <View style={[styles.actions, {paddingBottom: insets.bottom + 20}]}>
-          <PressableScale style={styles.primaryBtn} contentStyle={styles.btnInner} onPress={() => navigation.popToTop()}>
+          <PressableScale
+            style={styles.primaryBtn}
+            contentStyle={styles.btnInner}
+            onPress={() => navigation.popToTop()}>
             <Text style={styles.primaryBtnText}>Done</Text>
           </PressableScale>
         </View>
@@ -364,11 +187,13 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
         {background}
         <View style={styles.centerState}>
           <PendingPulse accent={colors.accent} />
-          <Text style={styles.stateTitle}>{isReceived ? 'Receiving…' : 'Sending…'}</Text>
+          <Text style={styles.stateTitle}>
+            {isReceived ? 'Receiving…' : 'Sending…'}
+          </Text>
           <Text style={styles.stateHint}>
             {isReceived
               ? 'Waiting for the sender to finish the transfer'
-              : 'Waiting for network confirmation (about 1–2s)'}
+              : 'Waiting for verified Solana confirmation'}
           </Text>
           <View style={styles.amountChip}>
             <Text style={styles.amountChipText}>
@@ -413,14 +238,22 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
                 contentStyle={styles.btnInner}
                 onPress={confirmCancel}
                 disabled={replacing}>
-                <Text style={[styles.secondaryBtnText, {color: colors.danger}]}>Cancel Payment</Text>
+                <Text style={[styles.secondaryBtnText, {color: colors.danger}]}>
+                  Cancel Payment
+                </Text>
               </PressableScale>
             </View>
           )}
-          <PressableScale style={styles.secondaryBtn} contentStyle={styles.btnInner} onPress={checkAgain}>
+          <PressableScale
+            style={styles.secondaryBtn}
+            contentStyle={styles.btnInner}
+            onPress={checkAgain}>
             <Text style={styles.secondaryBtnText}>Check Again</Text>
           </PressableScale>
-          <PressableScale style={styles.primaryBtn} contentStyle={styles.btnInner} onPress={() => navigation.popToTop()}>
+          <PressableScale
+            style={styles.primaryBtn}
+            contentStyle={styles.btnInner}
+            onPress={() => navigation.popToTop()}>
             <Text style={styles.primaryBtnText}>Done</Text>
           </PressableScale>
         </View>
@@ -438,7 +271,10 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
           {errorMessage && <Text style={styles.stateHint}>{errorMessage}</Text>}
         </View>
         <View style={[styles.actions, {paddingBottom: insets.bottom + 20}]}>
-          <PressableScale style={styles.primaryBtn} contentStyle={styles.btnInner} onPress={() => navigation.popToTop()}>
+          <PressableScale
+            style={styles.primaryBtn}
+            contentStyle={styles.btnInner}
+            onPress={() => navigation.popToTop()}>
             <Text style={styles.primaryBtnText}>Done</Text>
           </PressableScale>
         </View>
@@ -449,7 +285,7 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
   const rows: {k: string; v: string; sub?: string}[] = [
     {k: 'From', v: fromParty.primary, sub: fromParty.secondary},
     {k: 'To', v: toParty.primary, sub: toParty.secondary},
-    {k: 'Network', v: 'Monad'},
+    {k: 'Network', v: `Solana ${CLUSTER}`},
     {k: 'Time', v: timestampLabel},
   ];
   if (isRealTxHash) {
@@ -467,8 +303,13 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
             colors={['#30D158', '#30D158']}
             onStart={onSuccessStart}
           />
-          <Text style={styles.stateTitle}>{isReceived ? 'Payment received' : 'Payment sent'}</Text>
-          <Text style={[styles.bigAmount, {color: amountColor}]} numberOfLines={1} adjustsFontSizeToFit>
+          <Text style={styles.stateTitle}>
+            {isReceived ? 'Payment received' : 'Payment sent'}
+          </Text>
+          <Text
+            style={[styles.bigAmount, {color: amountColor}]}
+            numberOfLines={1}
+            adjustsFontSizeToFit>
             {isReceived ? '+' : '−'}
             {amount}
             <Text style={styles.bigUnit}> {displaySymbol}</Text>
@@ -481,7 +322,9 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
 
         <View style={styles.ticket}>
           {rows.map((r, i) => (
-            <View key={r.k} style={[styles.ticketRow, i > 0 && styles.ticketRowBorder]}>
+            <View
+              key={r.k}
+              style={[styles.ticketRow, i > 0 && styles.ticketRowBorder]}>
               <Text style={styles.ticketKey}>{r.k}</Text>
               <View style={styles.ticketValWrap}>
                 <Text style={styles.ticketVal} numberOfLines={1}>
@@ -491,10 +334,12 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
               </View>
             </View>
           ))}
-                  </View>
+        </View>
 
         {isRealTxHash && (
-          <PressableScale onPress={openExplorer} contentStyle={styles.explorerLink}>
+          <PressableScale
+            onPress={openExplorer}
+            contentStyle={styles.explorerLink}>
             <Text style={styles.explorerLinkText}>View on explorer</Text>
             <ExternalLinkIcon size={14} color={colors.accent} />
           </PressableScale>
@@ -502,8 +347,11 @@ export default function TransactionStatusScreen({navigation, route}: Props) {
       </ScrollView>
 
       <View style={[styles.actions, {paddingBottom: insets.bottom + 20}]}>
-        <PressableScale style={styles.primaryBtn} contentStyle={styles.btnInner} onPress={() => navigation.popToTop()}>
-            <Text style={styles.primaryBtnText}>Done</Text>
+        <PressableScale
+          style={styles.primaryBtn}
+          contentStyle={styles.btnInner}
+          onPress={() => navigation.popToTop()}>
+          <Text style={styles.primaryBtnText}>Done</Text>
         </PressableScale>
       </View>
     </View>
@@ -514,7 +362,12 @@ function PendingPulse({accent}: {accent: string}) {
   const p = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const loop = Animated.loop(
-      Animated.timing(p, {toValue: 1, duration: 1600, easing: Easing.out(Easing.quad), useNativeDriver: true}),
+      Animated.timing(p, {
+        toValue: 1,
+        duration: 1600,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
     );
     loop.start();
     return () => loop.stop();
@@ -530,17 +383,37 @@ function PendingPulse({accent}: {accent: string}) {
           borderRadius: 44,
           borderWidth: 2,
           borderColor: accent,
-          opacity: v.interpolate({inputRange: [0, 0.2, 1], outputRange: [0, 0.6, 0]}),
-          transform: [{scale: v.interpolate({inputRange: [0, 1], outputRange: [1, 2.2]})}],
+          opacity: v.interpolate({
+            inputRange: [0, 0.2, 1],
+            outputRange: [0, 0.6, 0],
+          }),
+          transform: [
+            {scale: v.interpolate({inputRange: [0, 1], outputRange: [1, 2.2]})},
+          ],
         }}
       />
     );
   };
   return (
-    <View style={{width: 200, height: 200, alignItems: 'center', justifyContent: 'center'}}>
+    <View
+      style={{
+        width: 200,
+        height: 200,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}>
       {ring(0)}
       {ring(0.5)}
-      <View style={{width: 88, height: 88, borderRadius: 44, overflow: 'hidden', backgroundColor: '#0A84FF', alignItems: 'center', justifyContent: 'center'}}>
+      <View
+        style={{
+          width: 88,
+          height: 88,
+          borderRadius: 44,
+          overflow: 'hidden',
+          backgroundColor: '#0A84FF',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
         <ContactlessWave size={38} color="#FFFFFF" />
       </View>
     </View>

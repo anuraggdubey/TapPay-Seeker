@@ -1,3 +1,5 @@
+> Planning snapshot from before implementation. Current architecture and verified status are in README.md and checklist.md; old-chain references below describe the migration baseline.
+
 # Idea
 
 TapPay is already a phone-to-phone payment app: NFC tap, `@username`, a confirm sheet, a receipt. TapPay Seeker keeps that and moves the money onto Solana, with CoinGecko as the price.

@@ -22,7 +22,11 @@ import {useTheme} from '../context/ThemeContext';
 import {RootStackParamList} from '../navigation/AppNavigator';
 import {triggerHaptic} from '../utils/haptics';
 import {validateUsername} from '../utils/validation';
-import {resolveUsername, registerUsername} from '../services/registry';
+import {
+  resolveUsername,
+  registerUsername,
+  releaseUsername,
+} from '../services/registry';
 import AmbientBackground from '../components/AmbientBackground';
 import {Group, Row, tileColors} from '../components/IosList';
 import PressableScale from '../components/PressableScale';
@@ -33,7 +37,7 @@ type Props = {
 };
 
 export default function AccountInfoScreen(_props: Props) {
-  const {address, username, revealRecoveryPhrase, saveUsername} = useWallet();
+  const {address, username, refresh} = useWallet();
   const {colors} = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [showSecretKey, setShowSecretKey] = useState(false);
@@ -58,7 +62,11 @@ export default function AccountInfoScreen(_props: Props) {
 
   useEffect(() => {
     if (showSecretKey) {
-      Animated.timing(fadeAnim, {toValue: 1, duration: 300, useNativeDriver: true}).start();
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true,
+      }).start();
       autoHideTimer.current = setTimeout(() => {
         hideSecretKey();
       }, 30000);
@@ -72,7 +80,7 @@ export default function AccountInfoScreen(_props: Props) {
 
   // Never leave the phrase on screen when the app is backgrounded.
   useEffect(() => {
-    const sub = AppState.addEventListener('change', state => {
+    const sub = AppState.addEventListener('change', (state) => {
       if (state !== 'active') {
         setShowSecretKey(false);
         setRevealedPhrase(null);
@@ -110,147 +118,144 @@ export default function AccountInfoScreen(_props: Props) {
         return;
       }
 
-      try {
-        await registerUsername(trimmed);
-      } catch {
-        // Contract not deployed — save locally anyway
-      }
-
-      await saveUsername(trimmed);
-      setClaiming(false);
+      await registerUsername(trimmed);
+      await refresh();
       triggerHaptic.notificationSuccess();
       setClaimInput('');
       Alert.alert('Success', `@${trimmed} is now your username!`);
-    } catch {
+    } catch (error) {
+      triggerHaptic.notificationError();
+      Alert.alert('Username not registered', (error as Error).message);
+    } finally {
       setClaiming(false);
-      if (trimmed) {
-        await saveUsername(trimmed);
-        setClaimInput('');
-      }
     }
   };
 
-  const handleUnlockSecretKey = () => {
-    if (showSecretKey) {
-      hideSecretKey();
-      return;
-    }
-
-    Alert.alert(
-      'Reveal Recovery Phrase',
-      'Your recovery phrase gives full control of your wallet. Make sure nobody is watching and never share it.',
-      [
-        {text: 'Cancel', style: 'cancel'},
-        {
-          text: 'Authenticate & Reveal',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              triggerHaptic.impactMedium();
-              const phrase = await revealRecoveryPhrase('Authenticate to reveal recovery phrase');
-              if (phrase) {
-                setRevealedPhrase(phrase);
-                setShowSecretKey(true);
-              } else {
-                triggerHaptic.notificationError();
-                Alert.alert(
-                  'Not available',
-                  'Authentication was cancelled or failed, or this wallet was imported from a private key and has no recovery phrase.',
-                );
-              }
-            } catch {
-              triggerHaptic.notificationError();
-              Alert.alert('Error', 'Could not retrieve the recovery phrase.');
-            }
-          },
-        },
-      ],
-    );
-  };
+  const handleUnlockSecretKey = () =>
+    _props.navigation.navigate('PasskeyRecovery');
 
   return (
     <View style={styles.container}>
       <AmbientBackground />
       <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{(username || 'U').charAt(0).toUpperCase()}</Text>
-        </View>
-        <Text style={styles.name}>{username ? `@${username}` : 'No Username'}</Text>
-        <Text style={styles.sub}>{username ? 'Your TapPay identity' : 'Claim a username below'}</Text>
-      </View>
-
-      {username ? (
-        <Group title="Username">
-          <Row icon={{bg: tileColors.green, glyph: '@'}} title="Username" value={`@${username}`} />
-        </Group>
-      ) : (
-        <Group
-          title="Claim a Username"
-          footer="Pick a unique handle so people can pay you without an address.">
-          <View style={styles.claimRow}>
-            <Text style={styles.at}>@</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="username"
-              placeholderTextColor={colors.textSubtle}
-              value={claimInput}
-              onChangeText={setClaimInput}
-              autoCapitalize="none"
-              autoCorrect={false}
-              underlineColorAndroid="transparent"
-            />
+        <View style={styles.header}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>
+              {(username || 'U').charAt(0).toUpperCase()}
+            </Text>
           </View>
-          <PressableScale onPress={handleClaimUsername} disabled={claiming}>
+          <Text style={styles.name}>
+            {username ? `@${username}` : 'No Username'}
+          </Text>
+          <Text style={styles.sub}>
+            {username ? 'Your TapPay identity' : 'Claim a username below'}
+          </Text>
+        </View>
+
+        {username ? (
+          <Group title="Username">
+            <Row
+              icon={{bg: tileColors.green, glyph: '@'}}
+              title="Username"
+              value={`@${username}`}
+              onPress={() =>
+                Alert.alert(
+                  'Release username?',
+                  'This handle stays reserved for your wallet for 60 days.',
+                  [
+                    {text: 'Cancel', style: 'cancel'},
+                    {
+                      text: 'Release',
+                      style: 'destructive',
+                      onPress: async () => {
+                        try {
+                          await releaseUsername(username);
+                          await refresh();
+                        } catch (error) {
+                          Alert.alert('Username', (error as Error).message);
+                        }
+                      },
+                    },
+                  ],
+                )
+              }
+            />
+          </Group>
+        ) : (
+          <Group
+            title="Claim a Username"
+            footer="Pick a unique handle so people can pay you without an address.">
+            <View style={styles.claimRow}>
+              <Text style={styles.at}>@</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="username"
+                placeholderTextColor={colors.textSubtle}
+                value={claimInput}
+                onChangeText={setClaimInput}
+                autoCapitalize="none"
+                autoCorrect={false}
+                underlineColorAndroid="transparent"
+              />
+            </View>
+            <PressableScale onPress={handleClaimUsername} disabled={claiming}>
+              <View style={styles.actionRow}>
+                {claiming ? (
+                  <ActivityIndicator color={colors.accent} size="small" />
+                ) : (
+                  <Text style={styles.actionText}>Claim Username</Text>
+                )}
+              </View>
+            </PressableScale>
+          </Group>
+        )}
+
+        <Group
+          title="Wallet Address"
+          footer="This is your public address. It is safe to share.">
+          <View style={styles.addressRow}>
+            <Text selectable style={styles.address}>
+              {address || 'Not connected'}
+            </Text>
+          </View>
+          <PressableScale onPress={copyAddress} disabled={!address}>
             <View style={styles.actionRow}>
-              {claiming ? (
-                <ActivityIndicator color={colors.accent} size="small" />
-              ) : (
-                <Text style={styles.actionText}>Claim Username</Text>
-              )}
+              <Text style={styles.actionText}>
+                {copiedAddr ? 'Copied' : 'Copy Address'}
+              </Text>
             </View>
           </PressableScale>
         </Group>
-      )}
 
-      <Group title="Wallet Address" footer="This is your public address. It is safe to share.">
-        <View style={styles.addressRow}>
-          <Text selectable style={styles.address}>
-            {address || 'Not connected'}
-          </Text>
-        </View>
-        <PressableScale onPress={copyAddress} disabled={!address}>
-          <View style={styles.actionRow}>
-            <Text style={styles.actionText}>{copiedAddr ? 'Copied' : 'Copy Address'}</Text>
-          </View>
-        </PressableScale>
-      </Group>
-
-      <Group
-        title="Recovery Phrase"
-        footer="Protected by your phone's fingerprint, face or screen lock. There is no copy button on purpose.">
-        <Row
-          icon={{bg: tileColors.red, glyph: '⚿'}}
-          title="12-Word Recovery Phrase"
-          subtitle={showSecretKey ? 'Visible. Hides in 30 seconds.' : 'Hidden'}
-          chevron={false}
-        />
-        <PressableScale onPress={handleUnlockSecretKey}>
-          <View style={styles.actionRow}>
-            <Text style={[styles.actionText, showSecretKey && {color: colors.danger}]}>
-              {showSecretKey ? 'Hide Recovery Phrase' : 'Show Recovery Phrase'}
-            </Text>
-          </View>
-        </PressableScale>
-        {showSecretKey && revealedPhrase ? (
-          <Animated.View style={[styles.phraseBox, {opacity: fadeAnim}]}>
-            <Text style={styles.warn}>
-              Never share this. Anyone with these words controls your funds.
-            </Text>
-            <Text style={styles.phrase}>{revealedPhrase}</Text>
-          </Animated.View>
-        ) : null}
-      </Group>
+        <Group
+          title="Wallet Recovery"
+          footer="Recovery is protected and managed by your connected Solana wallet.">
+          <Row
+            icon={{bg: tileColors.red, glyph: '⚿'}}
+            title="Recovery Options"
+            subtitle="Managed in your wallet"
+            chevron={false}
+          />
+          <PressableScale onPress={handleUnlockSecretKey}>
+            <View style={styles.actionRow}>
+              <Text
+                style={[
+                  styles.actionText,
+                  showSecretKey && {color: colors.danger},
+                ]}>
+                Wallet Recovery Instructions
+              </Text>
+            </View>
+          </PressableScale>
+          {showSecretKey && revealedPhrase ? (
+            <Animated.View style={[styles.phraseBox, {opacity: fadeAnim}]}>
+              <Text style={styles.warn}>
+                Never share this. Anyone with these words controls your funds.
+              </Text>
+              <Text style={styles.phrase}>{revealedPhrase}</Text>
+            </Animated.View>
+          ) : null}
+        </Group>
       </ScrollView>
     </View>
   );

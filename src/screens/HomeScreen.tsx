@@ -6,9 +6,18 @@
  */
 
 import React, {useState, useCallback, useEffect, useMemo} from 'react';
-import {View, Text, StyleSheet, ScrollView, RefreshControl, useWindowDimensions, Platform} from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  RefreshControl,
+  Alert,
+  useWindowDimensions,
+  Platform,
+} from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
-import {ethers} from 'ethers';
+import {formatAtomic} from '../utils/amounts';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
@@ -20,6 +29,7 @@ import {triggerHaptic} from '../utils/haptics';
 import {RootStackParamList} from '../navigation/AppNavigator';
 import {
   getTransactionHistory,
+  subscribeHistory,
   getTxTokenSymbol,
   initHistory,
   isStuck,
@@ -73,10 +83,8 @@ function txStatus(tx: TransactionRecord): string {
       return isStuck(tx) ? 'Stuck' : 'Pending';
     case 'failed':
       return 'Failed';
-    case 'dropped':
-      return 'Not sent';
-    case 'cancelled':
-      return 'Cancelled';
+    case 'expired':
+      return 'Expired';
     default:
       return '';
   }
@@ -84,7 +92,11 @@ function txStatus(tx: TransactionRecord): string {
 
 function txSubtitle(tx: TransactionRecord): string {
   const kind =
-    tx.direction === 'received' ? 'Received' : tx.counterpartyUsername ? 'Sent' : 'Tap payment';
+    tx.direction === 'received'
+      ? 'Received'
+      : tx.counterpartyUsername
+      ? 'Sent'
+      : 'Tap payment';
   const status = txStatus(tx);
   return `${status || kind} · ${shortWhen(tx.timestamp)}`;
 }
@@ -123,7 +135,13 @@ function greeting(now: Date = new Date()): string {
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const {width} = useWindowDimensions();
-  const {address, balance, ausdBalance, username, refreshBalance} = useWallet();
+  const {
+    address,
+    balance,
+    usdcBalance,
+    username,
+    refresh: refreshBalance,
+  } = useWallet();
   const {colors, isDark} = useTheme();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const navigation = useNavigation<NavigationProp>();
@@ -135,42 +153,48 @@ export default function HomeScreen() {
   const [nfcReady, setNfcReady] = useState(false);
   const [sendSheet, setSendSheet] = useState(false);
 
-  const balanceMon = useMemo(() => {
-    const num = parseFloat(ethers.formatEther(balance));
+  const balanceSol = useMemo(() => {
+    const num = parseFloat(formatAtomic(balance, 9));
     return num.toLocaleString(undefined, {maximumFractionDigits: 3});
   }, [balance]);
 
-  const displayAusd = useMemo(() => {
-    if (ausdBalance === undefined) {
+  const displayUsdc = useMemo(() => {
+    if (usdcBalance === undefined) {
       return '0.00';
     }
-    const num = parseFloat(ethers.formatUnits(ausdBalance || 0n, 6));
-    return num.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
-  }, [ausdBalance]);
+    const num = parseFloat(formatAtomic(usdcBalance || 0n, 6));
+    return num.toLocaleString(undefined, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  }, [usdcBalance]);
 
   const initial = useMemo(
-    () => (username ? username.charAt(0) : address ? address.slice(2, 3) : 'T').toUpperCase(),
+    () =>
+      (username
+        ? username.charAt(0)
+        : address
+        ? address.slice(0, 1)
+        : 'T'
+      ).toUpperCase(),
     [username, address],
   );
   const shortAddress = address ? truncateAddress(address, 6, 4) : '—';
   const holder = username ? `@${username}` : shortAddress;
 
   const loadRecent = useCallback(() => {
-    setRecentTx(getTransactionHistory().slice(0, 4));
-  }, []);
-
+    setRecentTx(address ? getTransactionHistory(address).slice(0, 4) : []);
+  }, [address]);
   useEffect(() => {
-    initHistory().then(() => {
-      loadRecent();
-      // Settle payments that were still pending when the app last stopped waiting.
-      reconcilePendingTransactions().then(updated => {
-        if (updated > 0) {
-          loadRecent();
-        }
-      });
-    });
+    if (!address) return;
+    const unsubscribe = subscribeHistory(loadRecent);
+    void initHistory(address)
+      .then(loadRecent)
+      .then(() => reconcilePendingTransactions(address))
+      .catch(() => {});
     preloadSounds();
-  }, [loadRecent]);
+    return unsubscribe;
+  }, [address, loadRecent]);
 
   useEffect(() => {
     (async () => {
@@ -184,11 +208,16 @@ export default function HomeScreen() {
   const onRefresh = useCallback(async () => {
     triggerHaptic.impactMedium();
     setRefreshing(true);
-    await refreshBalance();
-    await reconcilePendingTransactions();
-    loadRecent();
-    setRefreshing(false);
-  }, [refreshBalance, loadRecent]);
+    try {
+      await refreshBalance();
+      if (address) await reconcilePendingTransactions(address);
+      loadRecent();
+    } catch (error) {
+      Alert.alert('Refresh unavailable', (error as Error).message);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [address, refreshBalance, loadRecent]);
 
   const copyAddress = () => {
     if (!address) {
@@ -203,25 +232,23 @@ export default function HomeScreen() {
   const onSelectSend = (method: SendMethod) => {
     setSendSheet(false);
     setTimeout(() => {
-      navigation.navigate(method === 'nfc' ? 'SendTap' : 'SendPayment');
+      if (method === 'nfc') navigation.navigate('SendTap');
+      else navigation.navigate('SendPayment', {mode: method});
     }, 120);
   };
 
   const openTx = (tx: TransactionRecord) => {
     triggerHaptic.selection();
-    navigation.navigate('TransactionStatus', {
-      txHash: tx.txHash,
-      amount: tx.amount,
-      recipient: tx.counterparty,
-      direction: tx.direction,
-      counterpartyUsername: tx.counterpartyUsername,
-      tokenSymbol: getTxTokenSymbol(tx),
-      initialStatus: tx.status,
-      completedAt: tx.timestamp,
-    });
+    navigation.navigate('TransactionStatus', {recordId: tx.id});
   };
 
-  const actions: {key: string; label: string; color: string; icon: React.ReactNode; onPress: () => void}[] = [
+  const actions: {
+    key: string;
+    label: string;
+    color: string;
+    icon: React.ReactNode;
+    onPress: () => void;
+  }[] = [
     {
       key: 'send',
       label: 'Send',
@@ -292,10 +319,14 @@ export default function HomeScreen() {
               contentStyle={styles.roundButton}
               onPress={() => {
                 triggerHaptic.selection();
-                setHidden(v => !v);
+                setHidden((v) => !v);
               }}
               accessibilityLabel={hidden ? 'Show balance' : 'Hide balance'}>
-              {hidden ? <EyeOffIcon size={20} color={colors.text} /> : <EyeIcon size={20} color={colors.text} />}
+              {hidden ? (
+                <EyeOffIcon size={20} color={colors.text} />
+              ) : (
+                <EyeIcon size={20} color={colors.text} />
+              )}
             </PressableScale>
           </View>
         </FadeInView>
@@ -305,26 +336,42 @@ export default function HomeScreen() {
           <View style={styles.hero}>
             <Text style={styles.heroLabel}>Total balance</Text>
             <View style={styles.amountRow}>
-              <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-                {hidden ? '••••••' : displayAusd}
+              <Text
+                style={styles.amount}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.6}>
+                {hidden ? '••••••' : displayUsdc}
               </Text>
-              <Text style={styles.unit}>AUSD</Text>
+              <Text style={styles.unit}>USDC</Text>
             </View>
-            <Text style={styles.subAmount}>{hidden ? `${HIDDEN} MON` : `+ ${balanceMon} MON`}</Text>
+            <Text style={styles.subAmount}>
+              {hidden ? `${HIDDEN} SOL` : `+ ${balanceSol} SOL`}
+            </Text>
 
             <View style={styles.cards}>
               <View style={styles.glow} pointerEvents="none">
                 <Svg width="100%" height="100%">
                   <Defs>
                     <RadialGradient id="homeGlow" cx="50%" cy="50%" r="50%">
-                      <Stop offset="0" stopColor="#3B82F6" stopOpacity={isDark ? 0.32 : 0.16} />
+                      <Stop
+                        offset="0"
+                        stopColor="#3B82F6"
+                        stopOpacity={isDark ? 0.32 : 0.16}
+                      />
                       <Stop offset="1" stopColor="#3B82F6" stopOpacity={0} />
                     </RadialGradient>
                   </Defs>
                   <Rect width="100%" height="100%" fill="url(#homeGlow)" />
                 </Svg>
               </View>
-              <WalletCardStack holder={holder} width={contentWidth} ausd={displayAusd} mon={balanceMon} hidden={hidden} />
+              <WalletCardStack
+                holder={holder}
+                width={contentWidth}
+                usdc={displayUsdc}
+                sol={balanceSol}
+                hidden={hidden}
+              />
             </View>
 
             <PressableScale
@@ -336,7 +383,8 @@ export default function HomeScreen() {
               ) : (
                 <CopyIcon size={14} color={colors.textMuted} />
               )}
-              <Text style={[styles.chipText, copied && {color: colors.success}]}>
+              <Text
+                style={[styles.chipText, copied && {color: colors.success}]}>
                 {copied ? 'Address copied' : shortAddress}
               </Text>
             </PressableScale>
@@ -346,7 +394,7 @@ export default function HomeScreen() {
         {/* Quick actions */}
         <FadeInView delay={80} translateY={10}>
           <View style={styles.actions}>
-            {actions.map(a => (
+            {actions.map((a) => (
               <PressableScale
                 key={a.key}
                 style={styles.flex}
@@ -356,7 +404,9 @@ export default function HomeScreen() {
                   triggerHaptic.impactMedium();
                   a.onPress();
                 }}>
-                <View style={[styles.actionIcon, {backgroundColor: a.color}]}>{a.icon}</View>
+                <View style={[styles.actionIcon, {backgroundColor: a.color}]}>
+                  {a.icon}
+                </View>
                 <Text style={styles.actionLabel} numberOfLines={1}>
                   {a.label}
                 </Text>
@@ -364,9 +414,20 @@ export default function HomeScreen() {
             ))}
           </View>
           <View style={styles.nfcRow}>
-            <View style={[styles.dot, {backgroundColor: nfcReady ? colors.success : colors.textSubtle}]} />
+            <View
+              style={[
+                styles.dot,
+                {
+                  backgroundColor: nfcReady
+                    ? colors.success
+                    : colors.textSubtle,
+                },
+              ]}
+            />
             <Text style={styles.nfcText}>
-              {nfcReady ? 'Ready to tap' : 'NFC is off. Turn it on in Settings.'}
+              {nfcReady
+                ? 'Ready to tap'
+                : 'NFC is off. Turn it on in Settings.'}
             </Text>
           </View>
         </FadeInView>
@@ -379,20 +440,20 @@ export default function HomeScreen() {
               styles={styles}
               color={tint.blue}
               glyph="$"
-              name="Agora Dollar"
-              detail="AUSD · Stablecoin"
-              amount={hidden ? HIDDEN : displayAusd}
-              symbol="AUSD"
+              name="USD Coin"
+              detail="USDC · Stablecoin"
+              amount={hidden ? HIDDEN : displayUsdc}
+              symbol="USDC"
             />
             <View style={styles.sep} />
             <AssetRow
               styles={styles}
               color={tint.purple}
-              glyph="M"
-              name="Monad"
-              detail="MON · Pays network fees"
-              amount={hidden ? HIDDEN : balanceMon}
-              symbol="MON"
+              glyph="◎"
+              name="Solana"
+              detail="SOL · Pays network fees"
+              amount={hidden ? HIDDEN : balanceSol}
+              symbol="SOL"
             />
           </View>
         </FadeInView>
@@ -400,9 +461,14 @@ export default function HomeScreen() {
         {/* Recent activity */}
         <FadeInView delay={140} translateY={10}>
           <View style={styles.sectionHead}>
-            <Text style={[styles.sectionTitle, styles.sectionTitleInline]}>Recent activity</Text>
+            <Text style={[styles.sectionTitle, styles.sectionTitleInline]}>
+              Recent activity
+            </Text>
             {recentTx.length > 0 ? (
-              <PressableScale onPress={() => navigation.navigate('History')} hitSlop={10} accessibilityLabel="See all activity">
+              <PressableScale
+                onPress={() => navigation.navigate('History')}
+                hitSlop={10}
+                accessibilityLabel="See all activity">
                 <Text style={styles.link}>See all</Text>
               </PressableScale>
             ) : null}
@@ -415,7 +481,8 @@ export default function HomeScreen() {
                 </View>
                 <Text style={styles.emptyTitle}>No payments yet</Text>
                 <Text style={styles.emptySub}>
-                  Hold phones together to pay, or share{'\n'}your TapPay ID to get paid.
+                  Hold phones together to pay, or share{'\n'}your TapPay ID to
+                  get paid.
                 </Text>
                 <PressableScale
                   onPress={() => navigation.navigate('ReceiveTap')}
@@ -428,7 +495,7 @@ export default function HomeScreen() {
               recentTx.map((tx, i) => {
                 const received = tx.direction === 'received';
                 const status = tx.status;
-                const problem = status === 'failed' || status === 'dropped' || status === 'cancelled';
+                const problem = status === 'failed' || status === 'expired';
                 const iconColor = problem
                   ? tint.red
                   : status === 'pending'
@@ -442,9 +509,16 @@ export default function HomeScreen() {
                     <PressableScale
                       scaleTo={0.99}
                       onPress={() => openTx(tx)}
-                      accessibilityLabel={`${received ? 'Received from' : 'Sent to'} ${txTitle(tx)}, ${hidden ? 'amount hidden' : `${tx.amount} ${getTxTokenSymbol(tx)}`}`}
+                      accessibilityLabel={`${
+                        received ? 'Received from' : 'Sent to'
+                      } ${txTitle(tx)}, ${
+                        hidden
+                          ? 'amount hidden'
+                          : `${tx.amount} ${getTxTokenSymbol(tx)}`
+                      }`}
                       contentStyle={styles.row}>
-                      <View style={[styles.rowIcon, {backgroundColor: iconColor}]}>
+                      <View
+                        style={[styles.rowIcon, {backgroundColor: iconColor}]}>
                         {problem ? (
                           <AlertIcon size={20} color="#FFFFFF" />
                         ) : status === 'pending' ? (
@@ -476,7 +550,10 @@ export default function HomeScreen() {
                           problem && styles.rowAmountMuted,
                         ]}
                         numberOfLines={1}>
-                        {hidden ? HIDDEN : `${received ? '+' : '−'}${tx.amount}`} {getTxTokenSymbol(tx)}
+                        {hidden
+                          ? HIDDEN
+                          : `${received ? '+' : '−'}${tx.amount}`}{' '}
+                        {getTxTokenSymbol(tx)}
                       </Text>
                     </PressableScale>
                   </React.Fragment>
@@ -485,10 +562,13 @@ export default function HomeScreen() {
             )}
           </View>
         </FadeInView>
-
       </ScrollView>
 
-      <SendMethodSheet visible={sendSheet} onClose={() => setSendSheet(false)} onSelect={onSelectSend} />
+      <SendMethodSheet
+        visible={sendSheet}
+        onClose={() => setSendSheet(false)}
+        onSelect={onSelectSend}
+      />
     </View>
   );
 }
@@ -513,7 +593,9 @@ function AssetRow({
   symbol: string;
 }) {
   return (
-    <View style={styles.row} accessibilityLabel={`${name}, ${amount} ${symbol}`}>
+    <View
+      style={styles.row}
+      accessibilityLabel={`${name}, ${amount} ${symbol}`}>
       <View style={[styles.rowIcon, {backgroundColor: color}]}>
         <Text style={styles.rowGlyph}>{glyph}</Text>
       </View>

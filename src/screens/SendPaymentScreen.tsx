@@ -1,8 +1,3 @@
-/**
- * SendPaymentScreen — Unified payment screen with @username and address modes
- * After recipient is resolved, amount entry matches NFC sender Cash App-style keypad.
- */
-
 import React, {useState, useEffect, useMemo} from 'react';
 import {
   View,
@@ -19,316 +14,275 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useRoute} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {ethers} from 'ethers';
 import {useWallet} from '../context/WalletContext';
 import {useTheme} from '../context/ThemeContext';
 import {RootStackParamList} from '../navigation/AppNavigator';
 import {resolveUsernameDetails} from '../services/registry';
-import {warningForResolvedHandle} from '../services/handleTrust';
-import {validateAmount, validateUsername, validateAddress} from '../utils/validation';
-import {confirmPayBehindStuck} from '../utils/confirmAlert';
-import {truncateAddress, formatMon} from '../utils/format';
 import {
-  checkSufficientBalance,
-  estimateGasCost,
-  BalanceCheckResult,
-} from '../services/wallet';
-import {executeCrossBorderTransfer} from '../services/crossBorder/transferService';
-import {getAvailableTokens, getTokenBySymbol} from '../config/tokens';
-import {recordTransaction} from '../services/history';
+  validateAmount,
+  validateUsername,
+  validateAddress,
+} from '../utils/validation';
+import {truncateAddress} from '../utils/format';
+import {formatAtomic, parseAtomic, fiatToAtomic} from '../utils/amounts';
+import {TOKENS} from '../config/tokens';
+import {CLUSTER, USDC_MINT} from '../config/solana';
+import {
+  createIntent,
+  preparePayment,
+  sendPreparedPayment,
+  type PaymentPreview,
+} from '../services/tapPayment';
+import {getPrices, requireFreshPrices} from '../services/prices';
+import {decodePaymentRequest} from '../utils/apdu';
+import type {PaymentIntent} from '../types/payment';
 import ConfirmPaymentModal from '../components/ConfirmPaymentModal';
 import InsufficientBalanceModal from '../components/InsufficientBalanceModal';
+import {recordTransaction} from '../services/history';
+import SwapFundingModal from '../components/SwapFundingModal';
 import {CrossIcon} from '../components/AppIcons';
 import {triggerHaptic} from '../utils/haptics';
 import AmbientBackground from '../components/AmbientBackground';
 import type {AppColors} from '../theme';
-
 type Props = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'SendPayment'>;
 };
-
 type PayMode = 'username' | 'address';
-
 const KEYS = [
   ['1', '2', '3'],
   ['4', '5', '6'],
   ['7', '8', '9'],
   ['.', '0', '⌫'],
 ] as const;
-
-/** Clearance so primary CTA sits above the floating tab capsule */
 const FLOATING_TAB_CLEARANCE = 100;
-
 export default function SendPaymentScreen({navigation}: Props) {
-  const insets = useSafeAreaInsets();
-  const route = useRoute();
-  const isPayTab = route.name === 'Pay';
-  const {address, balance, refreshBalance} = useWallet();
-  const {colors, isDark} = useTheme();
+  const insets = useSafeAreaInsets(),
+    route = useRoute(),
+    isPayTab = route.name === 'Pay';
+  const {address, balance} = useWallet(),
+    {colors, isDark} = useTheme();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
-  const [mode, setMode] = useState<PayMode>('username');
-
-  // Recipient state
-  const [usernameInput, setUsernameInput] = useState('');
-  const [addressInput, setAddressInput] = useState('');
-  const [resolvedAddress, setResolvedAddress] = useState<string | null>(null);
-  const [resolvedUsername, setResolvedUsername] = useState<string | null>(null);
-  const [searching, setSearching] = useState(false);
-
-  // Amount state
-  const [amount, setAmount] = useState('');
-  const [estimatedGasWei, setEstimatedGasWei] = useState<bigint | null>(null);
-  const [sending, setSending] = useState(false);
-  
-  const availableTokens = getAvailableTokens();
-  const [selectedToken, setSelectedToken] = useState('AUSD');
-
-  // Modals
-  const [confirmModalVisible, setConfirmModalVisible] = useState(false);
-  const [insufficientModalVisible, setInsufficientModalVisible] = useState(false);
-  const [balanceCheckData, setBalanceCheckData] = useState<BalanceCheckResult | null>(null);
-
+  const [mode, setMode] = useState<PayMode>('username'),
+    [usernameInput, setUsernameInput] = useState(''),
+    [addressInput, setAddressInput] = useState('');
+  const [resolvedAddress, setResolvedAddress] = useState<string | null>(null),
+    [resolvedUsername, setResolvedUsername] = useState<string | null>(null),
+    [searching, setSearching] = useState(false);
+  const [amount, setAmount] = useState(''),
+    [selectedToken, setSelectedToken] = useState('USDC'),
+    [sending, setSending] = useState(false),
+    [estimatedFeeLamports, setEstimatedFee] = useState<bigint | null>(null);
+  const [confirmModalVisible, setConfirmModalVisible] = useState(false),
+    [insufficientModalVisible, setInsufficientModalVisible] = useState(false),
+    [preview, setPreview] = useState<PaymentPreview | null>(null),
+    [requestIntent, setRequestIntent] = useState<PaymentIntent | null>(null);
+  const [fundingIntent, setFundingIntent] = useState<PaymentIntent | null>(
+    null,
+  );
+  const balanceCheckData = preview
+    ? {
+        feeLamports: preview.built.feeLamports + preview.built.rentLamports,
+        requiredTotal: preview.built.feeLamports + preview.built.rentLamports,
+        balance,
+      }
+    : null;
+  const availableTokens = [...TOKENS, {symbol: 'INR'}];
   useEffect(() => {
-    // Tab route is named "Pay" — never show the native "Pay" header there.
-    // Stack "SendPayment" keeps a back header until amount entry.
-    if (isPayTab) {
-      navigation.setOptions({headerShown: false});
-    } else {
-      navigation.setOptions({headerShown: !resolvedAddress});
-    }
+    navigation.setOptions({headerShown: isPayTab ? false : !resolvedAddress});
   }, [navigation, resolvedAddress, isPayTab]);
-
-  const switchMode = (newMode: PayMode) => {
+  useEffect(() => {
+    const requestedMode = (route.params as {mode?: PayMode} | undefined)?.mode;
+    if (requestedMode) {
+      setMode(requestedMode);
+      setResolvedAddress(null);
+      setResolvedUsername(null);
+      setRequestIntent(null);
+      setPreview(null);
+      setEstimatedFee(null);
+      setAmount('');
+    }
+    const incoming = (route.params as {intent?: PaymentIntent} | undefined)
+      ?.intent;
+    if (incoming) {
+      setResolvedUsername(null);
+      setEstimatedFee(null);
+      setConfirmModalVisible(false);
+      setRequestIntent(incoming);
+      setResolvedAddress(incoming.recipient);
+      setAmount(incoming.amount);
+      setSelectedToken(incoming.mint ? 'USDC' : 'SOL');
+      setPreview(null);
+    }
+  }, [route.params]);
+  const switchMode = (value: PayMode) => {
     triggerHaptic.selection();
-    setMode(newMode);
+    setMode(value);
     setResolvedAddress(null);
     setResolvedUsername(null);
     setUsernameInput('');
     setAddressInput('');
     setAmount('');
+    setPreview(null);
+    setRequestIntent(null);
+    setEstimatedFee(null);
   };
-
   const clearResolved = () => {
     setResolvedAddress(null);
     setResolvedUsername(null);
     setAmount('');
-    setEstimatedGasWei(null);
+    setPreview(null);
+    setRequestIntent(null);
+    setEstimatedFee(null);
   };
-
-  // Search username on registry
   const handleSearchUsername = async () => {
-    const trimmed = usernameInput.trim().toLowerCase();
-    const validation = validateUsername(trimmed);
+    const value = usernameInput.trim().replace(/^@/, '').toLowerCase(),
+      validation = validateUsername(value);
     if (!validation.valid) {
-      triggerHaptic.notificationError();
       Alert.alert('Invalid Username', validation.error);
       return;
     }
-
-    triggerHaptic.impactMedium();
     setSearching(true);
     try {
-      const resolution = await resolveUsernameDetails(trimmed);
-      setSearching(false);
-
-      if (!resolution) {
-        triggerHaptic.notificationError();
-        Alert.alert('Not Found', `@${trimmed} is not registered on Monad.`);
-        return;
-      }
-      setResolvedAddress(resolution.address);
-      setResolvedUsername(trimmed);
+      const result = await resolveUsernameDetails(value);
+      if (!result)
+        throw new Error(
+          'This username is not registered on the configured Solana network.',
+        );
+      setResolvedAddress(result.address);
+      setResolvedUsername(value);
       setAmount('');
-      const warning = warningForResolvedHandle(trimmed, resolution);
-      if (warning) {
-        triggerHaptic.notificationError();
-        Alert.alert('Check this recipient', warning);
-      } else {
-        triggerHaptic.notificationSuccess();
-      }
-    } catch (err: any) {
+      triggerHaptic.notificationSuccess();
+    } catch (error) {
+      Alert.alert('Username lookup', (error as Error).message);
+    } finally {
       setSearching(false);
-      triggerHaptic.notificationError();
-      Alert.alert('Lookup Failed', err?.message || 'Could not query username registry.');
     }
   };
-
-  // Validate address input
   const handleValidateAddress = () => {
-    const trimmed = addressInput.trim();
-    if (!validateAddress(trimmed)) {
-      triggerHaptic.notificationError();
-      Alert.alert('Invalid Address', 'Please enter a valid Ethereum address (0x...).');
+    const input = addressInput.trim();
+    if (input.startsWith('solana:')) {
+      const request = decodePaymentRequest(input);
+      if (!request) {
+        Alert.alert(
+          'Invalid request',
+          'The payment request is malformed, expired or for another network.',
+        );
+        return;
+      }
+      setResolvedUsername(null);
+      setPreview(null);
+      setEstimatedFee(null);
+      setRequestIntent(request);
+      setResolvedAddress(request.recipient);
+      setAmount(request.amount);
+      setSelectedToken(request.mint ? 'USDC' : 'SOL');
       return;
     }
-    if (trimmed.toLowerCase() === address?.toLowerCase()) {
-      triggerHaptic.notificationError();
-      Alert.alert('Invalid Recipient', 'You cannot send to your own address.');
+    if (!validateAddress(input)) {
+      Alert.alert('Invalid Address', 'Enter a valid Solana wallet address.');
       return;
     }
-    triggerHaptic.notificationSuccess();
-    setResolvedAddress(trimmed);
-    setResolvedUsername(null);
+    setResolvedAddress(input);
     setAmount('');
   };
-
   const onKeyPress = (key: string) => {
-    if (key === '⌫') {
-      setAmount(prev => prev.slice(0, -1));
-      return;
-    }
-
-    setAmount(prev => {
-      if (key === '.') {
-        if (prev.includes('.')) {
-          return prev;
-        }
-        return prev === '' ? '0.' : prev + '.';
-      }
-
-      const parts = prev.split('.');
-      if (parts[1] && parts[1].length >= 6) {
-        return prev;
-      }
-
-      if (prev === '0' && key !== '.') {
-        return key;
-      }
-
-      if (prev.length >= 12) {
-        return prev;
-      }
-
-      return prev + key;
+    if (sending || requestIntent?.amount) return;
+    triggerHaptic.selection();
+    setPreview(null);
+    setEstimatedFee(null);
+    setAmount((current) => {
+      if (key === '⌫') return current.slice(0, -1);
+      if (key === '.')
+        return current.includes('.') ? current : current ? current + '.' : '0.';
+      const next = current === '0' ? key : current + key;
+      const decimals =
+        selectedToken === 'SOL' ? 9 : selectedToken === 'INR' ? 2 : 6;
+      return next.length <= 22 && (next.split('.')[1]?.length || 0) <= decimals
+        ? next
+        : current;
     });
   };
-
-  // Dynamic gas estimation (with mounted guard to discard stale async results)
-  useEffect(() => {
-    const val = validateAmount(amount);
-    if (!val.valid || !address || !resolvedAddress) {
-      setEstimatedGasWei(null);
-      return;
-    }
-
-    let cancelled = false;
-
-    const timer = setTimeout(async () => {
-      try {
-        const amountWei = ethers.parseEther(amount);
-        const gasInfo = await estimateGasCost(address, resolvedAddress, amountWei);
-        if (gasInfo && !cancelled) {
-          setEstimatedGasWei(gasInfo.gasCostWei);
-        }
-      } catch {
-        // Silent
-      }
-    }, 400);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [amount, address, resolvedAddress]);
-
-  // Pre-check balance and show confirm modal
+  const acceptPreview = (built: PaymentPreview) => {
+    setPreview(built);
+    setEstimatedFee(built.built.feeLamports + built.built.rentLamports);
+    setConfirmModalVisible(true);
+  };
   const handleInitiateSend = async () => {
-    const amountValidation = validateAmount(amount);
-    if (!amountValidation.valid) {
-      Alert.alert('Invalid Amount', amountValidation.error);
-      return;
-    }
-    if (!address || !resolvedAddress) {
-      return;
-    }
-
+    if (!resolvedAddress || sending) return;
     setSending(true);
     try {
-      const tokenInfo = getTokenBySymbol(selectedToken) || availableTokens[0];
-      const isNative = tokenInfo.isNative;
-
-      // Estimate gas by pretending it's a 0 value native transfer if it's an ERC20
-      const amountWeiForGas = isNative ? ethers.parseEther(amount) : 0n;
-      
-      const check = await checkSufficientBalance(address, resolvedAddress, amountWeiForGas);
-      if (check.limitError) {
-        Alert.alert('Invalid Amount', check.limitError);
+      let intent = requestIntent?.amount
+        ? requestIntent
+        : requestIntent
+        ? {...requestIntent, amount}
+        : null;
+      if (!intent) {
+        let paymentAmount = amount;
+        const inr = selectedToken === 'INR';
+        if (inr) {
+          const prices = await getPrices();
+          requireFreshPrices(prices);
+          paymentAmount = formatAtomic(
+            fiatToAtomic(amount, prices['usd-coin'].inr, 6),
+            6,
+          );
+        }
+        intent = createIntent(
+          resolvedAddress,
+          paymentAmount,
+          selectedToken === 'SOL' ? null : USDC_MINT.toBase58(),
+          inr ? amount : undefined,
+        );
+      }
+      if (CLUSTER === 'mainnet-beta' && intent.mint === USDC_MINT.toBase58()) {
+        setFundingIntent(intent);
         return;
       }
-      if (check.stuckPayments && !(await confirmPayBehindStuck(check.stuckPayments))) {
-        return;
-      }
-
-      // If native MON, fail if insufficient MON
-      if (!check.canAfford && isNative) {
-        setBalanceCheckData(check);
-        setInsufficientModalVisible(true);
-        return;
-      }
-      
-      // For ERC20 tokens, we pass the gas check data so the modal can show the estimated gas
-      // The actual ERC20 balance check happens during the transfer via executeCrossBorderTransfer
-      setBalanceCheckData(check);
-      setConfirmModalVisible(true);
-    } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to verify transaction readiness.');
+      const built = await preparePayment(intent);
+      acceptPreview(built);
+    } catch (error) {
+      Alert.alert('Payment review', (error as Error).message);
     } finally {
       setSending(false);
     }
   };
-
-  // Confirm and broadcast
   const handleConfirmSend = async () => {
-    if (!resolvedAddress || !balanceCheckData || !address) {
-      return;
-    }
-
+    if (!preview || sending) return;
     setSending(true);
     try {
-      const result = await executeCrossBorderTransfer({
-        recipient: resolvedAddress,
-        amount: amount,
-        tokenSymbol: selectedToken,
+      const record = await sendPreparedPayment({
+        ...preview,
+        counterpartyUsername: resolvedUsername || undefined,
       });
-      setSending(false);
-      setConfirmModalVisible(false);
-
-      if (result.success && result.txHash) {
-        refreshBalance();
-        recordTransaction({
-          walletAddress: address,
-          direction: 'sent',
-          counterparty: resolvedAddress,
-          counterpartyUsername: resolvedUsername || undefined,
-          amount,
-          tokenSymbol: selectedToken,
-          status: 'pending',
-          txHash: result.txHash,
+      if (resolvedUsername)
+        await recordTransaction({
+          ...record,
+          counterpartyUsername: resolvedUsername,
         });
-
-        navigation.navigate('TransactionStatus', {
-          txHash: result.txHash,
-          amount,
-          recipient: resolvedAddress,
-          counterpartyUsername: resolvedUsername || undefined,
-          tokenSymbol: selectedToken,
-        });
-      } else {
-        Alert.alert('Payment Failed', result.error || 'Transaction could not be broadcast.');
-      }
-    } catch (err: any) {
-      setSending(false);
       setConfirmModalVisible(false);
-      Alert.alert('Transaction Error', err?.message || 'An error occurred during payment.');
+      navigation.navigate('TransactionStatus', {recordId: record.id});
+      setPreview(null);
+      setAmount('');
+    } catch (error) {
+      setConfirmModalVisible(false);
+      Alert.alert(
+        'Payment status',
+        (error as Error).message + ' Check History before retrying.',
+      );
+    } finally {
+      setSending(false);
     }
   };
-
   const recipientDisplay = resolvedUsername
     ? `@${resolvedUsername}`
     : truncateAddress(resolvedAddress || '', 6, 4);
 
   const displayAmount = amount === '' ? '0' : amount;
-  const canPay = validateAmount(amount).valid && !sending;
+  const canPay =
+    validateAmount(
+      amount,
+      selectedToken === 'SOL' ? 9 : selectedToken === 'INR' ? 2 : 6,
+    ).valid && !sending;
 
   // Cash App-style amount entry (same pattern as NFC SendTap)
   if (resolvedAddress) {
@@ -352,12 +306,14 @@ export default function SendPaymentScreen({navigation}: Props) {
           <View style={styles.payHeaderCenter}>
             {resolvedUsername ? (
               <View style={styles.avatar}>
-                <Text style={styles.avatarText}>{resolvedUsername.charAt(0).toUpperCase()}</Text>
+                <Text style={styles.avatarText}>
+                  {resolvedUsername.charAt(0).toUpperCase()}
+                </Text>
               </View>
             ) : null}
             <Text style={styles.payHeaderTitle}>{recipientDisplay}</Text>
             <Text style={styles.payHeaderBalance}>
-              {formatMon(balance).replace(/ MON$/, '')} MON available
+              {formatAtomic(balance, 9)} SOL available
             </Text>
           </View>
 
@@ -370,18 +326,37 @@ export default function SendPaymentScreen({navigation}: Props) {
           </Text>
           <View style={styles.currencyRow}>
             {availableTokens.map((t) => (
-              <TouchableOpacity 
-                key={t.symbol} 
-                onPress={() => setSelectedToken(t.symbol)}
-                style={[styles.tokenPill, selectedToken === t.symbol && styles.tokenPillActive]}>
-                <Text style={[styles.tokenPillText, selectedToken === t.symbol && styles.tokenPillTextActive]}>{t.symbol}</Text>
+              <TouchableOpacity
+                key={t.symbol}
+                onPress={() => {
+                  if (!requestIntent) {
+                    setSelectedToken(t.symbol);
+                    setEstimatedFee(null);
+                    setPreview(null);
+                  }
+                }}
+                style={[
+                  styles.tokenPill,
+                  selectedToken === t.symbol && styles.tokenPillActive,
+                ]}>
+                <Text
+                  style={[
+                    styles.tokenPillText,
+                    selectedToken === t.symbol && styles.tokenPillTextActive,
+                  ]}>
+                  {t.symbol}
+                </Text>
               </TouchableOpacity>
             ))}
-            {estimatedGasWei !== null && validateAmount(amount).valid && (
-              <Text style={styles.gasHint}>
-                Gas ~{formatMon(estimatedGasWei).replace(/ MON$/, '')}
-              </Text>
-            )}
+            {estimatedFeeLamports !== null &&
+              validateAmount(
+                amount,
+                selectedToken === 'SOL' ? 9 : selectedToken === 'INR' ? 2 : 6,
+              ).valid && (
+                <Text style={styles.gasHint}>
+                  Fee ~{formatAtomic(estimatedFeeLamports, 9)}
+                </Text>
+              )}
           </View>
           <Text style={styles.addrHint}>
             {truncateAddress(resolvedAddress, 8, 6)}
@@ -389,9 +364,9 @@ export default function SendPaymentScreen({navigation}: Props) {
         </View>
 
         <View style={styles.keypad}>
-          {KEYS.map(row => (
+          {KEYS.map((row) => (
             <View key={row.join('-')} style={styles.keypadRow}>
-              {row.map(key => (
+              {row.map((key) => (
                 <TouchableOpacity
                   key={key}
                   style={styles.key}
@@ -416,6 +391,14 @@ export default function SendPaymentScreen({navigation}: Props) {
           )}
         </TouchableOpacity>
 
+        <SwapFundingModal
+          intent={fundingIntent}
+          onClose={() => setFundingIntent(null)}
+          onPrepared={(result) => {
+            setFundingIntent(null);
+            acceptPreview(result);
+          }}
+        />
         {balanceCheckData && (
           <ConfirmPaymentModal
             visible={confirmModalVisible}
@@ -423,19 +406,46 @@ export default function SendPaymentScreen({navigation}: Props) {
             onCancel={() => setConfirmModalVisible(false)}
             recipient={resolvedAddress || ''}
             recipientUsername={resolvedUsername}
-            amountWei={ethers.parseEther(amount || '0')} // Only used for native rendering fallback
-            gasCostWei={balanceCheckData.gasCostWei}
+            amountAtomic={
+              preview
+                ? parseAtomic(
+                    preview.intent.amount,
+                    preview.intent.mint ? 6 : 9,
+                  )
+                : 0n
+            }
+            feeLamports={balanceCheckData.feeLamports}
+            reviewDetails={
+              preview
+                ? [
+                    preview.intent.fiatAmount
+                      ? `INR ${preview.intent.fiatAmount} • Price data by CoinGecko`
+                      : '',
+                    preview.routeExpiresAt
+                      ? `Input mint: ${preview.inputMint} • Exact input; excess output stays in your wallet. On-chain data provided by GeckoTerminal.`
+                      : '',
+                    'Review expires in 30 seconds',
+                  ]
+                    .filter(Boolean)
+                    .join('\n')
+                : undefined
+            }
+            inputDescription={
+              preview?.routeExpiresAt
+                ? `${preview.inputAmount} ${preview.inputSymbol}`
+                : undefined
+            }
             loading={sending}
-            tokenSymbol={selectedToken}
-            displayAmount={amount}
+            tokenSymbol={preview?.intent.mint ? 'USDC' : 'SOL'}
+            displayAmount={preview?.intent.amount || amount}
           />
         )}
         {balanceCheckData && (
           <InsufficientBalanceModal
             visible={insufficientModalVisible}
             onClose={() => setInsufficientModalVisible(false)}
-            requiredWei={balanceCheckData.requiredTotal}
-            currentBalanceWei={balanceCheckData.balance}
+            requiredLamports={balanceCheckData.requiredTotal}
+            currentBalanceLamports={balanceCheckData.balance}
             userAddress={address || ''}
           />
         )}
@@ -459,18 +469,26 @@ export default function SendPaymentScreen({navigation}: Props) {
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled">
-
         <View style={styles.header}>
           <Text style={styles.pageTitle}>Send</Text>
-          <Text style={styles.pageSubtitle}>Pay a TapPay handle or a wallet address.</Text>
+          <Text style={styles.pageSubtitle}>
+            Pay a TapPay handle or a wallet address.
+          </Text>
         </View>
 
         <View style={styles.modeToggle}>
           <TouchableOpacity
-            style={[styles.modeTab, mode === 'username' && styles.modeTabActive]}
+            style={[
+              styles.modeTab,
+              mode === 'username' && styles.modeTabActive,
+            ]}
             onPress={() => switchMode('username')}
             activeOpacity={0.7}>
-            <Text style={[styles.modeTabText, mode === 'username' && styles.modeTabTextActive]}>
+            <Text
+              style={[
+                styles.modeTabText,
+                mode === 'username' && styles.modeTabTextActive,
+              ]}>
               @Username
             </Text>
           </TouchableOpacity>
@@ -478,7 +496,11 @@ export default function SendPaymentScreen({navigation}: Props) {
             style={[styles.modeTab, mode === 'address' && styles.modeTabActive]}
             onPress={() => switchMode('address')}
             activeOpacity={0.7}>
-            <Text style={[styles.modeTabText, mode === 'address' && styles.modeTabTextActive]}>
+            <Text
+              style={[
+                styles.modeTabText,
+                mode === 'address' && styles.modeTabTextActive,
+              ]}>
               Address
             </Text>
           </TouchableOpacity>
@@ -519,7 +541,7 @@ export default function SendPaymentScreen({navigation}: Props) {
         ) : (
           <View style={styles.inputRow}>
             <View style={styles.inputPrefix}>
-              <Text style={styles.inputPrefixText}>0x</Text>
+              <Text style={styles.inputPrefixText}>◎</Text>
             </View>
             <TextInput
               style={styles.recipientInput}
