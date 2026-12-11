@@ -1,8 +1,8 @@
 # TapPay Seeker
 
-Native Android NFC and QR payments on Solana, with wallet approval through Mobile Wallet Adapter and server-side CoinGecko pricing. A recipient requests an INR amount, the payer reviews the binding USDC amount, and TapPay verifies settlement before showing a confirmed receipt.
+Native Android NFC and QR payments on Solana, with a device-protected Solana wallet, optional Mobile Wallet Adapter and server-side CoinGecko pricing. A recipient requests an INR amount, the payer reviews the binding USDC amount, and TapPay verifies settlement before showing a confirmed receipt.
 
-**Status:** Solana devnet implementation and Anchor program are deployed; hosted CoinGecko and identity services are live. See [checklist.md](checklist.md) for verified checks and remaining acceptance. The final native program walkthrough was deferred at the user's request. No production release or completed physical-device acceptance is claimed.
+**Status:** Solana devnet program, CoinGecko gateway, identity and encrypted recovery services are deployed. The earlier MWA emulator walkthrough passed. The subsequent user-requested embedded wallet, passkey backup and deposit-history changes have separate acceptance in [wallet flows](docs/WALLET_FLOWS.md). See [checklist.md](checklist.md) for remaining gates. No production release or completed physical-device acceptance is claimed.
 
 ## Run locally
 
@@ -15,7 +15,7 @@ npm start
 npm run android
 ```
 
-Configure only public client values in root `.env`. Rebuild/restart Metro with `--reset-cache` after changing them. Use an Android wallet supporting Mobile Wallet Adapter on the configured cluster. TapPay never accepts a seed phrase or wallet private key.
+Configure only public client values in root `.env`. Rebuild/restart Metro with `--reset-cache` after changing them. Create/import a TapPay Solana wallet on a phone with a secure screen lock, or connect an external Android MWA wallet. TapPay accepts valid English BIP39 phrases and 64-byte Solana secret keys; an Ethereum private key cannot restore an Ethereum account on Solana. Compare the derived address before import.
 
 `PRICE_PROXY_URL` can point to the hosted Supabase `market-gateway` function or the standalone Rust gateway. For hosted functions use the project's legacy anon JWT as `TAPPAY_SUPABASE_ANON_KEY` because the gateway verifies JWTs. The username function performs its own wallet-signature authentication. Public API configuration is embedded in the APK; provider secrets must never be added there.
 
@@ -46,7 +46,9 @@ The official Solana Mobile CLI baseline was generated and adapted into the exist
 
 Fresh Supabase migrations implement exact handle lookup, case-sensitive Solana addresses, cluster isolation, expiring Ed25519 challenges, atomic single-use proof consumption, a 60-day release cooldown, hashed rate buckets and cleanup jobs. Anonymous clients cannot enumerate or modify identity tables.
 
-Payment intents are saved before invoking the wallet. Account/cluster history is encrypted with AES-GCM and a device-protected key. Unknown submissions are reconciled by reference before another attempt is permitted. Incoming intents also persist so a backgrounded receiver can discover settlement later. The app also recovers this program’s verified on-chain receipts after a fresh installation. Recovery is bounded and is not a complete account indexer; pre-program activity still depends on existing local history. Wallet recovery belongs to the connected wallet.
+Payment intents are saved before invoking the wallet. Account/cluster history is encrypted with AES-GCM and a device-protected key. Logout preserves keys and history. Unknown submissions are reconciled by reference before another attempt is permitted. Incoming intents also persist so a backgrounded receiver can discover settlement later. Verified program receipts and ordinary SOL/SPL/Token-2022 activity are recovered progressively from RPC, including token-account signatures. This is bounded transfer indexing: unavailable/pruned RPC data, unsupported instructions, and token accounts closed before discovery can limit recovery.
+
+Embedded keys use authenticated native Keychain/Android Keystore storage; login and signing require fingerprint, supported face unlock or device screen lock. Optional discoverable recovery passkeys derive an AES-GCM backup key using WebAuthn PRF. Supabase receives ciphertext only. The stable recovery domain is `tappay-seeker.vercel.app`; keep that domain and the release signing identity. Cross-device recovery requires a compatible provider and access to the same synced passkey. Keep a phrase backup. External MWA wallets retain their own recovery model. Details: [wallet flows](docs/WALLET_FLOWS.md).
 
 ## Verification
 
@@ -103,3 +105,12 @@ Read [security boundaries and review status](docs/SECURITY_REVIEW.md) before pro
 - [Program SPL fixture payment](https://explorer.solana.com/tx/3X6b7oZc3REK4psLsMr4hXPBdNpDMz4KyG2EKfFRYsAeh2XX3nLhm5SCqAQWB2UXAZKnbW6caVprop8PZJSKKgk2?cluster=devnet), explicitly not Circle USDC.
 
 Both permanent receipts and replay-rejection simulations are recorded in `onchain/deployments/live-checks.json`. Build, testing, authority and rent details are in [docs/ANCHOR_PROGRAM.md](docs/ANCHOR_PROGRAM.md). Earlier direct-transfer screenshots/signatures document the initial migration stage; packaged-program Android acceptance is tracked separately in the checklist.
+
+The corrected packaged APK has now completed two real MWA program payments,
+hosted INR request generation, restart persistence and same-account history
+recovery after a full uninstall/reinstall. Exact APK/source hashes, devnet
+signatures and test limits are in [native acceptance](docs/NATIVE_ACCEPTANCE.md).
+Physical NFC, production-wallet behavior, owner-controlled signing-key backup
+and independent security review remain open release gates. A protected local
+release identity and live domain association are now provisioned; native recovery
+acceptance for the embedded-wallet changes is tracked separately.

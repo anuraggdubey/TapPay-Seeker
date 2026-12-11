@@ -31,6 +31,8 @@ import AmbientBackground from '../components/AmbientBackground';
 import {Group, Row, tileColors} from '../components/IosList';
 import PressableScale from '../components/PressableScale';
 import type {AppColors} from '../theme';
+import {readLocalWallet} from '../services/localWalletStore';
+import {getWalletSession} from '../services/wallet';
 
 type Props = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'AccountInfo'>;
@@ -48,6 +50,44 @@ export default function AccountInfoScreen(_props: Props) {
 
   const [claimInput, setClaimInput] = useState('');
   const [claiming, setClaiming] = useState(false);
+  const [availability, setAvailability] = useState(
+    'Pick a unique handle so people can pay you without an address.'
+  );
+  const claimingNow = useRef(false);
+  useEffect(() => {
+    const value = claimInput.trim().toLowerCase();
+    let active = true;
+    if (!value) {
+      setAvailability(
+        'Pick a unique handle so people can pay you without an address.'
+      );
+      return;
+    }
+    if (!validateUsername(value).valid) {
+      setAvailability(validateUsername(value).error || 'Invalid username');
+      return;
+    }
+    setAvailability('Checking username…');
+    const timer = setTimeout(() => {
+      void resolveUsername(value)
+        .then(found => {
+          if (active)
+            setAvailability(
+              found
+                ? 'This username is already registered.'
+                : 'Not currently registered. Ownership and cooldown are checked when you claim.'
+            );
+        })
+        .catch(() => {
+          if (active)
+            setAvailability('Availability check unavailable. Try again.');
+        });
+    }, 350);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [claimInput]);
 
   const hideSecretKey = useCallback(() => {
     Animated.timing(fadeAnim, {
@@ -80,7 +120,7 @@ export default function AccountInfoScreen(_props: Props) {
 
   // Never leave the phrase on screen when the app is backgrounded.
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
+    const sub = AppState.addEventListener('change', state => {
       if (state !== 'active') {
         setShowSecretKey(false);
         setRevealedPhrase(null);
@@ -100,6 +140,7 @@ export default function AccountInfoScreen(_props: Props) {
   };
 
   const handleClaimUsername = async () => {
+    if (claimingNow.current) return;
     const trimmed = claimInput.trim().toLowerCase();
     const validation = validateUsername(trimmed);
     if (!validation.valid) {
@@ -108,6 +149,7 @@ export default function AccountInfoScreen(_props: Props) {
       return;
     }
 
+    claimingNow.current = true;
     setClaiming(true);
     try {
       const existing = await resolveUsername(trimmed);
@@ -127,12 +169,44 @@ export default function AccountInfoScreen(_props: Props) {
       triggerHaptic.notificationError();
       Alert.alert('Username not registered', (error as Error).message);
     } finally {
+      claimingNow.current = false;
       setClaiming(false);
     }
   };
 
-  const handleUnlockSecretKey = () =>
-    _props.navigation.navigate('PasskeyRecovery');
+  const handleUnlockSecretKey = async () => {
+    if (getWalletSession()?.kind !== 'embedded') {
+      _props.navigation.navigate('PasskeyRecovery');
+      return;
+    }
+    if (showSecretKey) {
+      hideSecretKey();
+      return;
+    }
+    try {
+      const wallet = await readLocalWallet(
+        'Authenticate to show wallet recovery data',
+        address || undefined
+      );
+      if (
+        getWalletSession()?.address !== address ||
+        AppState.currentState !== 'active'
+      )
+        throw new Error('Wallet access changed. Authenticate again.');
+      setRevealedPhrase(
+        wallet.secret.kind === 'mnemonic'
+          ? `${wallet.secret.value}\n\nPath: ${wallet.secret.path}${
+              wallet.secret.passphrase
+                ? '\nBIP39 passphrase is configured; keep its separate backup.'
+                : ''
+            }`
+          : wallet.secret.value
+      );
+      setShowSecretKey(true);
+    } catch (error) {
+      Alert.alert('Wallet recovery', (error as Error).message);
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -176,15 +250,13 @@ export default function AccountInfoScreen(_props: Props) {
                         }
                       },
                     },
-                  ],
+                  ]
                 )
               }
             />
           </Group>
         ) : (
-          <Group
-            title="Claim a Username"
-            footer="Pick a unique handle so people can pay you without an address.">
+          <Group title="Claim a Username" footer={availability}>
             <View style={styles.claimRow}>
               <Text style={styles.at}>@</Text>
               <TextInput
@@ -212,7 +284,8 @@ export default function AccountInfoScreen(_props: Props) {
 
         <Group
           title="Wallet Address"
-          footer="This is your public address. It is safe to share.">
+          footer="This is your public address. It is safe to share."
+        >
           <View style={styles.addressRow}>
             <Text selectable style={styles.address}>
               {address || 'Not connected'}
@@ -229,11 +302,16 @@ export default function AccountInfoScreen(_props: Props) {
 
         <Group
           title="Wallet Recovery"
-          footer="Recovery is protected and managed by your connected Solana wallet.">
+          footer="Keep your recovery data private. Passkey recovery can be set up from Settings."
+        >
           <Row
             icon={{bg: tileColors.red, glyph: '⚿'}}
             title="Recovery Options"
-            subtitle="Managed in your wallet"
+            subtitle={
+              getWalletSession()?.kind === 'embedded'
+                ? 'Protected by your phone authentication'
+                : 'Managed in your external wallet'
+            }
             chevron={false}
           />
           <PressableScale onPress={handleUnlockSecretKey}>
@@ -242,8 +320,13 @@ export default function AccountInfoScreen(_props: Props) {
                 style={[
                   styles.actionText,
                   showSecretKey && {color: colors.danger},
-                ]}>
-                Wallet Recovery Instructions
+                ]}
+              >
+                {showSecretKey
+                  ? 'Hide recovery data'
+                  : getWalletSession()?.kind === 'embedded'
+                  ? 'Show recovery phrase or key'
+                  : 'Wallet Recovery Instructions'}
               </Text>
             </View>
           </PressableScale>
@@ -260,7 +343,6 @@ export default function AccountInfoScreen(_props: Props) {
     </View>
   );
 }
-
 function createStyles(c: AppColors) {
   return StyleSheet.create({
     container: {flex: 1, backgroundColor: c.background},

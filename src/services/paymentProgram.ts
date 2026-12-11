@@ -20,7 +20,9 @@ import {
 export { PAYMENT_RECEIPT_SIZE } from '../config/paymentProgram';
 export const PAYMENT_PROGRAM_ID = new PublicKey(PAYMENT_PROGRAM_ADDRESS);
 const discriminator = (name: string) =>
-  Buffer.from(sha256(Buffer.from(name))).subarray(0, 8);
+  // The React Native Buffer polyfill returns a plain Uint8Array from subarray.
+  // Wrap after slicing so copy/equals are available outside Node as well.
+  Buffer.from(sha256(Buffer.from(name)).subarray(0, 8));
 const RECEIPT_DISCRIMINATOR = discriminator('account:PaymentReceipt');
 export const PAY_SOL_DISCRIMINATOR = discriminator('global:pay_sol');
 export const PAY_TOKEN_DISCRIMINATOR = discriminator('global:pay_token');
@@ -116,7 +118,7 @@ export interface ProgramReceipt {
 export function decodeProgramReceipt(data: Buffer): ProgramReceipt | null {
   if (
     data.length !== PAYMENT_RECEIPT_SIZE ||
-    !data.subarray(0, 8).equals(RECEIPT_DISCRIMINATOR) ||
+    !Buffer.from(data.subarray(0, 8)).equals(RECEIPT_DISCRIMINATOR) ||
     data[8] !== 1 ||
     ![0, 1].includes(data[9])
   )
@@ -147,9 +149,9 @@ export async function verifyProgramReceipt(
   if (
     !ix.programId.equals(PAYMENT_PROGRAM_ID) ||
     ix.data.length !== 24 ||
-    !ix.data
-      .subarray(0, 8)
-      .equals(intent.mint ? PAY_TOKEN_DISCRIMINATOR : PAY_SOL_DISCRIMINATOR) ||
+    !Buffer.from(ix.data.subarray(0, 8)).equals(
+      intent.mint ? PAY_TOKEN_DISCRIMINATOR : PAY_SOL_DISCRIMINATOR,
+    ) ||
     !ix.keys[0]?.pubkey.equals(payer) ||
     !ix.keys[0].isSigner ||
     ix.keys[1]?.pubkey.toBase58() !== intent.recipient ||

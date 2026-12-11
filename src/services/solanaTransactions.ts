@@ -1,5 +1,5 @@
 import bs58 from 'bs58';
-import { Buffer } from 'buffer';
+import {Buffer} from 'buffer';
 import {
   Connection,
   PublicKey,
@@ -24,9 +24,9 @@ import {
   programPaymentInstruction,
   verifyProgramReceipt,
 } from './paymentProgram';
-import { MEMO_PROGRAM } from '../config/solana';
-import { parseAtomic, formatAtomic } from '../utils/amounts';
-import type { PaymentIntent } from '../types/payment';
+import {MEMO_PROGRAM} from '../config/solana';
+import {parseAtomic, formatAtomic} from '../utils/amounts';
+import type {PaymentIntent} from '../types/payment';
 export interface BuiltPayment {
   transaction: VersionedTransaction;
   blockhash: string;
@@ -36,7 +36,7 @@ export interface BuiltPayment {
 }
 export function referenceInstruction(
   ix: TransactionInstruction,
-  reference: string,
+  reference: string
 ): TransactionInstruction {
   const key = new PublicKey(reference);
   if (
@@ -44,7 +44,7 @@ export function referenceInstruction(
     ix.keys.some(account => account.pubkey.equals(key))
   )
     throw new Error(
-      'Payment reference must be distinct from transfer accounts',
+      'Payment reference must be distinct from transfer accounts'
     );
   ix.keys.push({
     pubkey: new PublicKey(reference),
@@ -56,19 +56,23 @@ export function referenceInstruction(
 export async function transferInstructions(
   rpc: Connection,
   owner: PublicKey,
-  intent: PaymentIntent,
-): Promise<{ instructions: TransactionInstruction[]; rent: bigint }> {
+  intent: PaymentIntent
+): Promise<{instructions: TransactionInstruction[]; rent: bigint}> {
   const recipient = new PublicKey(intent.recipient);
   if (owner.equals(recipient)) throw new Error('Cannot pay your own account');
   const memo = () =>
     new TransactionInstruction({
       programId: MEMO_PROGRAM,
       keys: [],
-      data: Buffer.from(`tappay:${intent.reference}`),
+      data: Buffer.from(
+        `tappay:${intent.reference}${
+          intent.paymentMethod ? `;method=${intent.paymentMethod}` : ''
+        }`
+      ),
     });
   await requirePaymentProgram(rpc);
   let rent = BigInt(
-    await rpc.getMinimumBalanceForRentExemption(PAYMENT_RECEIPT_SIZE),
+    await rpc.getMinimumBalanceForRentExemption(PAYMENT_RECEIPT_SIZE)
   );
   if (!intent.mint)
     return {
@@ -86,11 +90,11 @@ export async function transferInstructions(
     mint,
     recipient,
     false,
-    TOKEN_PROGRAM_ID,
+    TOKEN_PROGRAM_ID
   );
   if (!(await rpc.getAccountInfo(destination, 'confirmed')))
     rent += BigInt(await rpc.getMinimumBalanceForRentExemption(165));
-  const sources = (await rpc.getTokenAccountsByOwner(owner, { mint })).value
+  const sources = (await rpc.getTokenAccountsByOwner(owner, {mint})).value
     .map(item => ({
       key: item.pubkey,
       account: unpackAccount(item.pubkey, item.account, TOKEN_PROGRAM_ID),
@@ -101,7 +105,7 @@ export async function transferInstructions(
         ? 0
         : a.account.amount > b.account.amount
         ? -1
-        : 1,
+        : 1
     );
   const source = sources[0];
   if (
@@ -125,8 +129,8 @@ export async function transferInstructions(
         source.key,
         owner,
         take,
-        info.decimals,
-      ),
+        info.decimals
+      )
     );
     remaining -= take;
   }
@@ -135,16 +139,16 @@ export async function transferInstructions(
     programPaymentInstruction(owner, intent, amount, {
       source: source.key,
       destination,
-    }),
+    })
   );
-  return { instructions, rent };
+  return {instructions, rent};
 }
 export async function compilePayment(
   rpc: Connection,
   owner: PublicKey,
   instructions: TransactionInstruction[],
   rent = 0n,
-  lookupTables: Parameters<TransactionMessage['compileToV0Message']>[0] = [],
+  lookupTables: Parameters<TransactionMessage['compileToV0Message']>[0] = []
 ): Promise<BuiltPayment> {
   const lifetime = await rpc.getLatestBlockhash('confirmed');
   const message = new TransactionMessage({
@@ -163,7 +167,7 @@ export async function compilePayment(
   });
   if (simulation.value.err)
     throw new Error(
-      `Payment simulation failed: ${JSON.stringify(simulation.value.err)}`,
+      `Payment simulation failed: ${JSON.stringify(simulation.value.err)}`
     );
   return {
     transaction,
@@ -175,10 +179,10 @@ export async function compilePayment(
 export async function buildDirectPayment(
   rpc: Connection,
   owner: string,
-  intent: PaymentIntent,
+  intent: PaymentIntent
 ): Promise<BuiltPayment> {
   const payer = new PublicKey(owner);
-  const { instructions, rent } = await transferInstructions(rpc, payer, intent);
+  const {instructions, rent} = await transferInstructions(rpc, payer, intent);
   const built = await compilePayment(rpc, payer, instructions, rent);
   const balance = BigInt(await rpc.getBalance(payer));
   if (
@@ -191,6 +195,7 @@ export async function buildDirectPayment(
   return built;
 }
 export interface VerifiedPayment {
+  paymentMethod?: PaymentIntent['paymentMethod'];
   sender: string;
   slot: number;
   feeLamports: string;
@@ -199,7 +204,7 @@ export interface VerifiedPayment {
 export async function verifyPayment(
   rpc: Connection,
   signature: string,
-  intent: PaymentIntent,
+  intent: PaymentIntent
 ): Promise<VerifiedPayment | null> {
   const result = await rpc.getTransaction(signature, {
     commitment: 'confirmed',
@@ -223,7 +228,7 @@ export async function verifyPayment(
   if (intent.mint) {
     const destination = getAssociatedTokenAddressSync(
       new PublicKey(intent.mint),
-      recipient,
+      recipient
     );
     const accountKeys = result.transaction.message.getAccountKeys({
       accountKeysFromLookups: result.meta.loadedAddresses || {
@@ -239,14 +244,14 @@ export async function verifyPayment(
       b =>
         b.accountIndex === index &&
         b.mint === intent.mint &&
-        b.owner === intent.recipient,
+        b.owner === intent.recipient
     );
     if (!post) return null;
     const pre = result.meta.preTokenBalances?.find(
       b =>
         b.accountIndex === index &&
         b.mint === intent.mint &&
-        b.owner === intent.recipient,
+        b.owner === intent.recipient
     );
     decimals = post.uiTokenAmount.decimals;
     try {
@@ -265,7 +270,7 @@ export async function verifyPayment(
   let instructions = message.instructions;
   let programBound = false;
   const programIndex = instructions.findIndex(ix =>
-    ix.programId.equals(PAYMENT_PROGRAM_ID),
+    ix.programId.equals(PAYMENT_PROGRAM_ID)
   );
   if (intent.programId || programIndex !== -1) {
     if (
@@ -278,11 +283,11 @@ export async function verifyPayment(
       rpc,
       message.payerKey,
       intent,
-      instructions[programIndex],
+      instructions[programIndex]
     );
     if (!receipt || (expected > 0n && receipt.amount !== expected)) return null;
     const inner = result.meta.innerInstructions?.find(
-      group => group.index === programIndex,
+      group => group.index === programIndex
     );
     if (!inner) return null;
     const keys = result.transaction.message.getAccountKeys({
@@ -301,7 +306,7 @@ export async function verifyPayment(
             isWritable: result.transaction.message.isAccountWritable(index),
           })),
           data: Buffer.from(bs58.decode(ix.data)),
-        }),
+        })
     );
     programBound = true;
   }
@@ -326,10 +331,7 @@ export async function verifyPayment(
         if (
           !transfer.keys.mint.pubkey.equals(new PublicKey(intent.mint)) ||
           !transfer.keys.destination.pubkey.equals(
-            getAssociatedTokenAddressSync(
-              new PublicKey(intent.mint),
-              recipient,
-            ),
+            getAssociatedTokenAddressSync(new PublicKey(intent.mint), recipient)
           ) ||
           !transfer.keys.owner.pubkey.equals(message.payerKey) ||
           transfer.data.decimals !== decimals
@@ -364,28 +366,41 @@ export async function verifyPayment(
   if (!intent.amount) expected = total;
   if (expected <= 0n || (netCredit !== undefined && netCredit < expected))
     return null;
+  const methodMemo = message.instructions.find(
+    ix =>
+      ix.programId.equals(MEMO_PROGRAM) &&
+      ix.data.toString('utf8').startsWith(`tappay:${intent.reference};method=`)
+  );
+  const method = methodMemo?.data
+    .toString('utf8')
+    .slice(`tappay:${intent.reference};method=`.length);
+  const paymentMethod =
+    method && ['nfc', 'qr', 'username', 'address'].includes(method)
+      ? (method as PaymentIntent['paymentMethod'])
+      : undefined;
   return total === expected && sender
     ? {
         sender,
         slot: result.slot,
         feeLamports: String(result.meta.fee),
         amount: formatAtomic(total, decimals),
+        ...(paymentMethod ? {paymentMethod} : {}),
       }
     : null;
 }
 export async function findPayment(
   rpc: Connection,
-  intent: PaymentIntent,
-): Promise<{ signature: string; payment: VerifiedPayment } | null> {
+  intent: PaymentIntent
+): Promise<{signature: string; payment: VerifiedPayment} | null> {
   const signatures = await rpc.getSignaturesForAddress(
     new PublicKey(intent.reference),
-    { limit: 20 },
-    'confirmed',
+    {limit: 20},
+    'confirmed'
   );
   for (const entry of signatures) {
     if (entry.err) continue;
     const payment = await verifyPayment(rpc, entry.signature, intent);
-    if (payment) return { signature: entry.signature, payment };
+    if (payment) return {signature: entry.signature, payment};
   }
   return null;
 }

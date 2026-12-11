@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useMemo, useState, useEffect} from 'react';
 import {
   View,
   Text,
@@ -22,6 +22,10 @@ import {
   WalletIcon,
 } from '../components/OnboardingIcons';
 import {triggerHaptic} from '../utils/haptics';
+import WalletAccessSheet from '../components/WalletAccessSheet';
+import {localWalletInfo, forgetLocalWallet} from '../services/localWalletStore';
+import {unlockLocalWallet} from '../services/wallet';
+import {recoverWithPasskey} from '../services/passkeyRecovery';
 const HERO_DARK = require('../assets/onboarding-hero-dark.jpg');
 const HERO_LIGHT = require('../assets/onboarding-hero-light.jpg');
 const HERO_ASPECT_W = 1080,
@@ -33,6 +37,26 @@ export default function WalletSetupScreen() {
     {colors, isDark} = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [loading, setLoading] = useState(false);
+  const [accessMode, setAccessMode] = useState<'create' | 'import' | null>(
+      null
+    ),
+    [hasLocal, setHasLocal] = useState(false);
+  useEffect(() => {
+    void localWalletInfo()
+      .then(value => setHasLocal(!!value))
+      .catch(() => setHasLocal(true));
+  }, []);
+  const authenticate = async (action: () => Promise<unknown>) => {
+    if (loading) return;
+    setLoading(true);
+    try {
+      await action();
+    } catch (error) {
+      Alert.alert('Wallet access', (error as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
   const handleConnect = async () => {
     if (loading) return;
     triggerHaptic.impactMedium();
@@ -54,7 +78,8 @@ export default function WalletSetupScreen() {
     <View style={[styles.welcomeRoot, {backgroundColor: colors.background}]}>
       <View
         pointerEvents="none"
-        style={[styles.welcomeHero, {top: heroTop, height: heroHeight}]}>
+        style={[styles.welcomeHero, {top: heroTop, height: heroHeight}]}
+      >
         <Image
           source={isDark ? HERO_DARK : HERO_LIGHT}
           style={styles.welcomeHeroImage}
@@ -65,7 +90,8 @@ export default function WalletSetupScreen() {
           style={styles.welcomeHeroFade}
           width="100%"
           height="100%"
-          preserveAspectRatio="none">
+          preserveAspectRatio="none"
+        >
           <Defs>
             <LinearGradient id="heroFade" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor={colors.background} stopOpacity={1} />
@@ -92,11 +118,13 @@ export default function WalletSetupScreen() {
           {paddingTop: insets.top + 18, paddingBottom: insets.bottom + 20},
         ]}
         showsVerticalScrollIndicator={false}
-        bounces={false}>
+        bounces={false}
+      >
         <View
           style={styles.welcomeBrand}
           accessibilityRole="header"
-          accessibilityLabel="TapPay">
+          accessibilityLabel="TapPay"
+        >
           <ContactlessMark size={24} color={ink} />
           <Text style={[styles.welcomeBrandText, {color: ink}]}>TapPay</Text>
         </View>
@@ -105,7 +133,8 @@ export default function WalletSetupScreen() {
 
         <Text
           style={[styles.welcomeHeadline, {color: ink}]}
-          accessibilityRole="header">
+          accessibilityRole="header"
+        >
           Tap. Pay.{'\n'}Onchain.
         </Text>
         <Text style={[styles.welcomeSub, {color: colors.textMuted}]}>
@@ -119,13 +148,20 @@ export default function WalletSetupScreen() {
               isDark ? styles.welcomePrimaryDark : styles.welcomePrimaryLight,
             ]}
             contentStyle={styles.welcomeButtonInner}
-            onPress={handleConnect}
+            onPress={() =>
+              hasLocal
+                ? void authenticate(unlockLocalWallet)
+                : setAccessMode('create')
+            }
             disabled={loading}
-            accessibilityLabel="Connect Solana wallet"
-            accessibilityState={{disabled: loading}}>
+            accessibilityLabel={
+              hasLocal ? 'Unlock TapPay wallet' : 'Create TapPay wallet'
+            }
+            accessibilityState={{disabled: loading}}
+          >
             <UserKeyIcon size={24} color={primaryInk} />
             <Text style={[styles.welcomeButtonText, {color: primaryInk}]}>
-              Connect Solana wallet
+              {hasLocal ? 'Unlock TapPay wallet' : 'Create TapPay wallet'}
             </Text>
             {loading ? (
               <ActivityIndicator color={primaryInk} />
@@ -141,25 +177,87 @@ export default function WalletSetupScreen() {
                 : styles.welcomeSecondaryLight,
             ]}
             contentStyle={styles.welcomeButtonInner}
-            onPress={handleConnect}
+            onPress={() =>
+              hasLocal
+                ? Alert.alert(
+                    'Remove this device wallet?',
+                    'Log out keeps your wallet and history. Removing the wallet needs your phrase or a working recovery passkey to restore it. History is preserved.',
+                    [
+                      {text: 'Cancel', style: 'cancel'},
+                      {
+                        text: 'Remove from this device',
+                        style: 'destructive',
+                        onPress: () =>
+                          void authenticate(async () => {
+                            await forgetLocalWallet();
+                            setHasLocal(false);
+                          }),
+                      },
+                    ]
+                  )
+                : setAccessMode('import')
+            }
             disabled={loading}
-            accessibilityLabel="Connect existing wallet">
+            accessibilityLabel={
+              hasLocal
+                ? 'Remove wallet from this device'
+                : 'Import recovery phrase or key'
+            }
+          >
             <WalletIcon size={24} color={ink} />
             <Text style={[styles.welcomeButtonText, {color: ink}]}>
-              Use Existing Wallet
+              {hasLocal
+                ? 'Use another wallet'
+                : 'Import recovery phrase or key'}
             </Text>
           </PressableScale>
         </View>
 
+        {hasLocal && (
+          <PressableScale
+            disabled={loading}
+            onPress={() => setAccessMode('import')}
+            accessibilityLabel="Restore with recovery phrase or key"
+          >
+            <Text style={[styles.welcomeFine, {color: colors.accent}]}>
+              Restore with recovery phrase or key
+            </Text>
+          </PressableScale>
+        )}
+
+        <PressableScale
+          disabled={loading}
+          onPress={() => void authenticate(recoverWithPasskey)}
+          accessibilityLabel="Recover with passkey"
+        >
+          <Text style={[styles.welcomeFine, {color: colors.accent}]}>
+            Recover with passkey
+          </Text>
+        </PressableScale>
+        {!hasLocal && (
+          <PressableScale
+            disabled={loading}
+            onPress={handleConnect}
+            accessibilityLabel="Connect external Solana wallet"
+          >
+            <Text style={[styles.welcomeFine, {color: colors.accent}]}>
+              Connect external Solana wallet
+            </Text>
+          </PressableScale>
+        )}
+
         <Text style={[styles.welcomeFine, {color: colors.textMuted}]}>
-          Approved securely in your Solana wallet,{'\n'}with your fingerprint,
-          face or screen lock.
+          Protected with fingerprint, face or screen lock.{'\n'}Keep your
+          recovery phrase backed up.
         </Text>
       </ScrollView>
+      <WalletAccessSheet
+        mode={accessMode}
+        onClose={() => setAccessMode(null)}
+      />
     </View>
   );
 }
-
 function createStyles(colors: AppColors) {
   return StyleSheet.create({
   welcomeRoot: {flex: 1},

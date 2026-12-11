@@ -26,6 +26,7 @@ import GlassSurface from '../components/GlassSurface';
 import AmbientBackground from '../components/AmbientBackground';
 
 import type {AppColors} from '../theme';
+import {getWalletSession} from '../services/wallet';
 
 type Props = {
   navigation: NativeStackNavigationProp<RootStackParamList>;
@@ -45,12 +46,14 @@ export default function SettingsScreen({navigation}: Props) {
   const handleResetWallet = () => {
     triggerHaptic.notificationError();
     Alert.alert(
-      'Disconnect Wallet',
-      'Disconnect TapPay from this Solana wallet? Your assets and wallet recovery remain in your wallet app.',
+      getWalletSession()?.kind === 'embedded'
+        ? 'Log out of TapPay?'
+        : 'Disconnect Wallet',
+      'Your payment history is preserved. Log in to the same Solana address to see it again. A TapPay device wallet stays encrypted and can be unlocked with fingerprint, face or screen lock.',
       [
         {text: 'Cancel', style: 'cancel'},
         {
-          text: 'Disconnect',
+          text: 'Log out',
           style: 'destructive',
           onPress: async () => {
             try {
@@ -60,7 +63,7 @@ export default function SettingsScreen({navigation}: Props) {
             }
           },
         },
-      ],
+      ]
     );
   };
 
@@ -74,13 +77,15 @@ export default function SettingsScreen({navigation}: Props) {
           styles.content,
           {paddingTop: insets.top + 8, paddingBottom: insets.bottom + 120},
         ]}
-        showsVerticalScrollIndicator={false}>
+        showsVerticalScrollIndicator={false}
+      >
         <LargeTitle>Settings</LargeTitle>
 
         <GlassSurface radius={26} style={styles.profileGroup}>
           <PressableScale
             scaleTo={0.99}
-            onPress={() => navigation.navigate('AccountInfo')}>
+            onPress={() => navigation.navigate('AccountInfo')}
+          >
             <View style={styles.profile}>
               <View style={styles.avatar}>
                 <Text style={styles.avatarText}>{initial}</Text>
@@ -125,12 +130,13 @@ export default function SettingsScreen({navigation}: Props) {
 
         <Group
           title="Preferences"
-          footer="Sound plays a short chime when a payment completes.">
+          footer="Sound plays a short chime when a payment completes."
+        >
           <ToggleRow
             icon={{bg: tileColors.orange, glyph: '♪'}}
             title="Sound Effects"
             value={soundOn}
-            onChange={(v) => {
+            onChange={v => {
               setSoundOn(v);
               setSoundEnabled(v);
               triggerHaptic.selection();
@@ -143,7 +149,7 @@ export default function SettingsScreen({navigation}: Props) {
             icon={{bg: tileColors.indigo, glyph: '☾'}}
             title="Dark Mode"
             value={isDark}
-            onChange={(v) => {
+            onChange={v => {
               triggerHaptic.selection();
               setDarkMode(v);
             }}
@@ -161,7 +167,11 @@ export default function SettingsScreen({navigation}: Props) {
 
         <Group>
           <Row
-            title="Disconnect Wallet"
+            title={
+              getWalletSession()?.kind === 'embedded'
+                ? 'Log out'
+                : 'Disconnect Wallet'
+            }
             destructive
             center
             onPress={handleResetWallet}
@@ -172,7 +182,6 @@ export default function SettingsScreen({navigation}: Props) {
     </View>
   );
 }
-
 function createStyles(c: AppColors) {
   return StyleSheet.create({
     screen: {flex: 1, backgroundColor: c.background},

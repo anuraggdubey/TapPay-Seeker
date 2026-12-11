@@ -1,34 +1,30 @@
-import { paymentReceiptAddress } from './programAddress';
-import { PAYMENT_PROGRAM_ADDRESS } from '../config/paymentProgram';
-import { encodePaymentRequest, decodePaymentRequest } from '../utils/apdu';
-import { Keypair, PublicKey } from '@solana/web3.js';
+import {paymentReceiptAddress} from './programAddress';
+import {PAYMENT_PROGRAM_ADDRESS} from '../config/paymentProgram';
+import {encodePaymentRequest, decodePaymentRequest} from '../utils/apdu';
+import {Keypair, PublicKey} from '@solana/web3.js';
 import {
   CLUSTER,
   SESSION_TIMEOUT_MS,
   USDC_MINT,
   QUOTE_TTL_MS,
 } from '../config/solana';
-import { readyConnection } from './connection';
+import {readyConnection} from './connection';
 import {
   buildDirectPayment,
   findPayment,
   verifyPayment,
   type BuiltPayment,
 } from './solanaTransactions';
-import { buildSwapPayment } from './swapPayment';
-import { signAndSend, getWalletSession } from './wallet';
-import {
-  recordTransaction,
-  initHistory,
-  getTransactionHistory,
-} from './history';
-import { getTokenByMint } from '../config/tokens';
-import type { PaymentIntent, PaymentRecord } from '../types/payment';
+import {buildSwapPayment} from './swapPayment';
+import {signAndSend, getWalletSession} from './wallet';
+import {recordTransaction, initHistory, getTransactionHistory} from './history';
+import {getTokenByMint} from '../config/tokens';
+import type {PaymentIntent, PaymentRecord} from '../types/payment';
 export function createIntent(
   recipient: string,
   amount: string,
   mint: string | null = USDC_MINT.toBase58(),
-  fiatAmount?: string,
+  fiatAmount?: string
 ): PaymentIntent {
   return {
     version: 1,
@@ -39,7 +35,7 @@ export function createIntent(
     amount,
     mint,
     expiresAt: Math.floor((Date.now() + SESSION_TIMEOUT_MS) / 1000) * 1000,
-    ...(fiatAmount ? { fiatAmount, fiatCurrency: 'INR' as const } : {}),
+    ...(fiatAmount ? {fiatAmount, fiatCurrency: 'INR' as const} : {}),
   };
 }
 export interface PaymentPreview {
@@ -56,11 +52,11 @@ export interface PaymentPreview {
 }
 export async function preparePayment(
   intent: PaymentIntent,
-  swap?: { mint: string; amount: string },
+  swap?: {mint: string; amount: string}
 ): Promise<PaymentPreview> {
   if (!intent.amount || !decodePaymentRequest(encodePaymentRequest(intent)))
     throw new Error('Invalid payment request');
-  intent = { ...intent, programId: PAYMENT_PROGRAM_ADDRESS };
+  intent = {...intent, programId: PAYMENT_PROGRAM_ADDRESS};
   const owner = getWalletSession()?.address;
   if (!owner) throw new Error('Connect a wallet first');
   if (intent.cluster !== CLUSTER || intent.expiresAt <= Date.now())
@@ -71,7 +67,7 @@ export async function preparePayment(
       owner,
       intent,
       swap.mint,
-      swap.amount,
+      swap.amount
     );
     return {
       owner,
@@ -87,7 +83,7 @@ export async function preparePayment(
   const built = await buildDirectPayment(
     await readyConnection(),
     owner,
-    intent,
+    intent
   );
   return {
     owner,
@@ -101,9 +97,9 @@ export async function preparePayment(
 }
 const sending = new Set<string>();
 export async function sendPreparedPayment(
-  preview: PaymentPreview,
+  preview: PaymentPreview
 ): Promise<PaymentRecord> {
-  const { owner, intent, built } = preview;
+  const {owner, intent, built} = preview;
   if (sending.has(intent.reference))
     throw new Error('This payment is already being submitted');
   sending.add(intent.reference);
@@ -113,11 +109,11 @@ export async function sendPreparedPayment(
       getTransactionHistory(owner).some(
         row =>
           row.reference === intent.reference &&
-          (row.status === 'pending' || row.status === 'confirmed'),
+          (row.status === 'pending' || row.status === 'confirmed')
       )
     )
       throw new Error(
-        'This payment is already recorded. Check its status before retrying.',
+        'This payment is already recorded. Check its status before retrying.'
       );
     if (getWalletSession()?.address !== owner || intent.cluster !== CLUSTER)
       throw new Error('Wallet changed; review again');
@@ -126,7 +122,7 @@ export async function sendPreparedPayment(
       Math.min(
         intent.expiresAt,
         preview.createdAt + QUOTE_TTL_MS,
-        preview.routeExpiresAt || Infinity,
+        preview.routeExpiresAt || Infinity
       )
     )
       throw new Error('Quote expired. Review the payment again.');
@@ -139,10 +135,14 @@ export async function sendPreparedPayment(
       walletAddress: owner,
       cluster: CLUSTER,
       direction: 'sent',
+      origin: 'tappay',
+      paymentMethod:
+        intent.paymentMethod ||
+        (preview.counterpartyUsername ? 'username' : 'address'),
       programReceipt: intent.programId
         ? paymentReceiptAddress(
             new PublicKey(owner),
-            intent.reference,
+            intent.reference
           ).toBase58()
         : undefined,
       counterparty: intent.recipient,
@@ -173,16 +173,16 @@ export async function sendPreparedPayment(
             Math.min(
               intent.expiresAt,
               preview.createdAt + QUOTE_TTL_MS,
-              preview.routeExpiresAt || Infinity,
+              preview.routeExpiresAt || Infinity
             )
           )
             throw new Error(
-              'Payment review expired while authorizing wallet. Check History before retrying.',
+              'Payment review expired while authorizing wallet. Check History before retrying.'
             );
           // Do not await RPC work after handing Android foreground to the wallet.
           // Height is checked before association; the wallet's preflight also
           // rejects an expired blockhash. The review deadline is rechecked here.
-        },
+        }
       );
       await recordTransaction(record);
     } catch (error) {
@@ -197,8 +197,10 @@ export async function sendPreparedPayment(
   }
 }
 export async function reconcileRecord(
-  record: PaymentRecord,
+  record: PaymentRecord
 ): Promise<PaymentRecord> {
+  if (record.origin === 'chain' || !record.intent) return record;
+  const intent = record.intent;
   if (
     (record.status !== 'pending' &&
       !(record.status === 'expired' && record.direction === 'received')) ||
@@ -222,11 +224,7 @@ export async function reconcileRecord(
       status?.confirmationStatus === 'confirmed' ||
       status?.confirmationStatus === 'finalized'
     ) {
-      const verified = await verifyPayment(
-        rpc,
-        record.signature,
-        record.intent,
-      );
+      const verified = await verifyPayment(rpc, record.signature, intent);
       if (
         verified &&
         (record.direction === 'received' ||
@@ -239,6 +237,7 @@ export async function reconcileRecord(
           feeLamports: verified.feeLamports,
           amount:
             record.direction === 'received' ? verified.amount : record.amount,
+          paymentMethod: verified.paymentMethod || record.paymentMethod,
           counterparty:
             record.direction === 'received'
               ? verified.sender
@@ -246,7 +245,7 @@ export async function reconcileRecord(
         };
     }
   } else {
-    const found = await findPayment(rpc, record.intent);
+    const found = await findPayment(rpc, intent);
     if (
       found &&
       (record.direction === 'received' ||
@@ -265,6 +264,7 @@ export async function reconcileRecord(
             : record.counterparty,
         status: 'confirmed',
         confirmedAt: new Date().toISOString(),
+        paymentMethod: found.payment.paymentMethod || record.paymentMethod,
       };
   }
   if (
@@ -273,7 +273,7 @@ export async function reconcileRecord(
     (await rpc.getBlockHeight('finalized')) > record.lastValidBlockHeight
   ) {
     // Final lookup after expiry: only then may an unsigned/unknown attempt be retried.
-    const found = await findPayment(rpc, record.intent);
+    const found = await findPayment(rpc, intent);
     if (
       found &&
       (record.direction === 'received' ||
@@ -292,6 +292,7 @@ export async function reconcileRecord(
             : record.counterparty,
         status: 'confirmed',
         confirmedAt: new Date().toISOString(),
+        paymentMethod: found.payment.paymentMethod || record.paymentMethod,
       };
     else if (
       !record.signature ||
@@ -301,21 +302,21 @@ export async function reconcileRecord(
         })
       ).value[0]
     )
-      record = { ...record, status: 'expired' };
+      record = {...record, status: 'expired'};
   }
   if (
     record.direction === 'received' &&
     record.status === 'pending' &&
-    Date.now() > record.intent.expiresAt
+    Date.now() > intent.expiresAt
   )
-    record = { ...record, status: 'expired' };
+    record = {...record, status: 'expired'};
   await recordTransaction(record);
   return record;
 }
 export async function waitForIncomingPayment(
   intent: PaymentIntent,
   signal: AbortSignal,
-  onFound: (record: PaymentRecord) => void,
+  onFound: (record: PaymentRecord) => void
 ): Promise<void> {
   await recordIncomingIntent(intent);
   const rpc = await readyConnection();
@@ -327,11 +328,14 @@ export async function waitForIncomingPayment(
         walletAddress: intent.recipient,
         cluster: CLUSTER,
         direction: 'received',
+        origin: 'tappay',
+        paymentMethod:
+          found.payment.paymentMethod || intent.paymentMethod || 'unknown',
         counterparty: found.payment.sender,
         programReceipt: intent.programId
           ? paymentReceiptAddress(
               new PublicKey(found.payment.sender),
-              intent.reference,
+              intent.reference
             ).toBase58()
           : undefined,
         amount: found.payment.amount,
@@ -342,7 +346,7 @@ export async function waitForIncomingPayment(
         status: 'confirmed',
         timestamp: new Date().toISOString(),
         confirmedAt: new Date().toISOString(),
-        intent: { ...intent, amount: found.payment.amount },
+        intent: {...intent, amount: found.payment.amount},
         fiatAmount: intent.fiatAmount,
       };
       await recordTransaction(record);
@@ -356,14 +360,14 @@ export async function waitForIncomingPayment(
         resolve();
       };
       const timer = setTimeout(done, 1500);
-      signal.addEventListener('abort', done, { once: true });
+      signal.addEventListener('abort', done, {once: true});
     });
   }
 }
-export { PublicKey };
+export {PublicKey};
 
 export async function recordIncomingIntent(
-  intent: PaymentIntent,
+  intent: PaymentIntent
 ): Promise<void> {
   const id = `${CLUSTER}:${intent.reference}:received`;
   await initHistory(intent.recipient);
@@ -374,6 +378,8 @@ export async function recordIncomingIntent(
     walletAddress: intent.recipient,
     cluster: CLUSTER,
     direction: 'received',
+    origin: 'tappay',
+    paymentMethod: intent.paymentMethod || 'unknown',
     counterparty: 'Awaiting payer',
     amount: intent.amount,
     mint: intent.mint,

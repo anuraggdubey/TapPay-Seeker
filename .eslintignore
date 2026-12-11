@@ -13,4 +13,5 @@ coverage/
 .scratchpad/
 .secrets/
 backend/target/
+onchain/target/
 supabase/functions/
