@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {Keypair} from '@solana/web3.js';
+import {parseAtomic,formatAtomic,fiatToAtomic} from '../src/utils/amounts';
+import {encodePaymentRequest,decodePaymentRequest} from '../src/utils/apdu';
+import {validateAddress} from '../src/utils/validation';
+import type {PaymentIntent} from '../src/types/payment';
+const intent:PaymentIntent={version:1,cluster:'devnet',recipient:Keypair.generate().publicKey.toBase58(),reference:Keypair.generate().publicKey.toBase58(),amount:'0.000000001',mint:null,expiresAt:Math.floor(Date.now()/1000)*1000+120000};
+test('canonical request round trip preserves base58 case and atomic precision',()=>{const url=encodePaymentRequest(intent);assert.deepEqual(decodePaymentRequest(url),intent);assert.equal(parseAtomic(intent.amount,9),1n);assert.ok(validateAddress(intent.recipient));assert.ok(!validateAddress('0x'+'1'.repeat(40)));});
+test('request validation rejects duplicate fields, wrong cluster, expiry and untrusted token precision',()=>{const url=encodePaymentRequest(intent);assert.equal(decodePaymentRequest(url+'&amount=5'),null);assert.equal(decodePaymentRequest(url.replace('cluster=devnet','cluster=mainnet-beta')),null);assert.equal(decodePaymentRequest(url.replace(/exp=\d+/,'exp=1')),null);assert.equal(decodePaymentRequest(url+'&unexpected=true'),null);assert.equal(decodePaymentRequest(url.replace('amount=0.000000001','amount=0.0000000001')),null);});
+test('money never uses floating point and rounds merchant conversion upward',()=>{assert.equal(parseAtomic('18446744073.709551615',9),18446744073709551615n);assert.throws(()=>parseAtomic('18446744073.709551616',9));for(const s of ['1e3','-1','1.0000001','NaN'])assert.throws(()=>parseAtomic(s,6));assert.equal(formatAtomic(123456789012345n,6),'123456789.012345');assert.equal(fiatToAtomic('100','83',6),1204820n);});
