@@ -6,7 +6,7 @@ export function reconcilePendingTransactions(owner: string): Promise<void> {
   if (current) return current;
   const run = (async () => {
     await initHistory(owner);
-    for (const row of getTransactionHistory(owner).filter(r => r.status === 'pending')) await reconcileRecord(row);
+    for (const row of getTransactionHistory(owner).filter(r => r.status === 'pending' || (r.direction === 'received' && r.status === 'expired' && Date.now() - Date.parse(r.timestamp) < 86400000))) await reconcileRecord(row);
   })().finally(() => runs.delete(owner));
   runs.set(owner, run); return run;
 }

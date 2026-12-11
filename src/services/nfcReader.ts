@@ -46,6 +46,8 @@ const SCAN_TIMEOUT_MS = 15_000;
 let _continuousUnsubscribe: (() => void) | null = null;
 let _nativeReaderRunning = false;
 let _scanResolver: ((text: string) => void) | null = null;
+let _scanReject: ((error: Error) => void) | null = null;
+let _cancelGeneration = 0;
 let _scanTimer: ReturnType<typeof setTimeout> | null = null;
 let _lastScanError: TapNfcErrorEvent | null = null;
 let _scanHintHandler: ((hint: string, event: TapNfcErrorEvent) => void) | null = null;
@@ -58,6 +60,7 @@ function clearScanWaiter() {
     _scanTimer = null;
   }
   _scanResolver = null;
+  _scanReject = null;
   _scanHintHandler = null;
 }
 
@@ -155,7 +158,9 @@ export async function startContinuousHceScan(): Promise<boolean> {
  * This is the ONLY function that should set _nativeReaderRunning = false.
  */
 export async function stopContinuousHceScan(): Promise<void> {
+  const reject = _scanReject;
   clearScanWaiter();
+  reject?.(new Error('NFC scan cancelled'));
   if (_continuousUnsubscribe) {
     _continuousUnsubscribe();
     _continuousUnsubscribe = null;
@@ -175,13 +180,16 @@ async function waitForHceNdefText(
 ): Promise<string> {
   if (isNativeTapReaderAvailable()) {
     // Always (re)start reader mode to ensure clean state
+    const generation = _cancelGeneration;
     const started = await startContinuousHceScan();
+    if (generation !== _cancelGeneration) {await stopContinuousHceScan(); throw new Error('NFC scan cancelled');}
     if (!started) {
       throw new Error('Failed to start native NFC reader mode');
     }
 
     return await new Promise<string>((resolve, reject) => {
       _scanResolver = resolve;
+      _scanReject = reject;
       _scanHintHandler = onHint ?? null;
       _scanTimer = setTimeout(() => {
         const lastErr = _lastScanError;
@@ -270,7 +278,10 @@ export async function readReceiverAddress(
  * (avoids the two libraries fighting over the NFC adapter).
  */
 export async function cancelNfcRead(): Promise<void> {
-  if (!_nativeReaderRunning) {
+  _cancelGeneration++;
+  const wasNative = _nativeReaderRunning;
+  await stopContinuousHceScan();
+  if (!wasNative) {
     try {
       await NfcManager.cancelTechnologyRequest({delayMsAndroid: 200});
     } catch {
