@@ -15,7 +15,7 @@ export async function gateway<T>(path: string, body?: unknown): Promise<T> {
   const timer = setTimeout(() => controller.abort(), 15_000);
   try {
     const response = await fetch(`${PRICE_PROXY_URL}${path}`, {method: body ? 'POST' : 'GET',
-      headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined,
+      headers: {'Content-Type': 'application/json', ...(PRICE_PROXY_URL === `${process.env.TAPPAY_SUPABASE_URL}/functions/v1/market-gateway` ? {apikey: process.env.TAPPAY_SUPABASE_ANON_KEY || '', Authorization: `Bearer ${process.env.TAPPAY_SUPABASE_ANON_KEY || ''}`} : {})}, body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal});
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || `Gateway unavailable (${response.status})`);

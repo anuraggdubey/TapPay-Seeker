@@ -45,7 +45,7 @@ export function createHandler(config: Config, fetcher: typeof fetch = fetch) {
       if (!row || row.consumed_at || Date.parse(row.expires_at)<=Date.now()) return reply(409,{error:'Challenge expired or already used'},headers);
       const proof:UsernameProof={action:row.action,username:row.username,walletAddress:row.wallet_address,cluster:row.cluster,nonce:row.nonce,expiresAt:row.expires_at};
       const signature=Uint8Array.from(atob(body.signature),c=>c.charCodeAt(0));
-      const key=await crypto.subtle.importKey('raw',bs58.decode(proof.walletAddress),{name:'Ed25519'},false,['verify']);
+      const key=await crypto.subtle.importKey('raw',new Uint8Array(bs58.decode(proof.walletAddress)).buffer,{name:'Ed25519'},false,['verify']);
       if (signature.length!==64 || !await crypto.subtle.verify('Ed25519',key,signature,new TextEncoder().encode(buildUsernameAuthMessage(proof)))) return reply(401,{error:'Wallet signature is invalid'},headers);
       const applied=await api('rpc/apply_username_proof',{p_nonce:proof.nonce});
       if (!applied.ok) {
