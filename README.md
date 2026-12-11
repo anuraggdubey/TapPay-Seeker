@@ -2,7 +2,7 @@
 
 Native Android NFC and QR payments on Solana, with wallet approval through Mobile Wallet Adapter and server-side CoinGecko pricing. A recipient requests an INR amount, the payer reviews the binding USDC amount, and TapPay verifies settlement before showing a confirmed receipt.
 
-**Status:** Solana migration in progress on `codex/solana-coingecko`. See [checklist.md](checklist.md) for verified checks and release prerequisites. No production APK or completed physical-device acceptance is claimed.
+**Status:** Solana devnet implementation and Anchor program are deployed; hosted CoinGecko and identity services are live. See [checklist.md](checklist.md) for verified checks and remaining acceptance. The final native program walkthrough was deferred at the user's request. No production release or completed physical-device acceptance is claimed.
 
 ## Run locally
 
@@ -32,7 +32,7 @@ For local Android testing, `adb reverse tcp:8080 tcp:8080` connects phone loopba
 
 The gateway batches SOL and USDC prices in INR/USD, caches requests, preserves source timestamps and flags stale data. INR receive requests require a fresh USDC/INR quote and round up to the smallest USDC unit. The UI attributes CoinGecko.
 
-The payer can estimate an exact input amount from current token and USDC prices, inspect balance/liquidity and metadata verification, then review the executable route. For mainnet token-to-USDC checkout, CoinGecko on-chain endpoints supply token price, metadata, mint/freeze-authority information and pool reserves. Unknown or active authorities and insufficient reserves fail acceptance. Metadata verification is reported separately from settlement verification. The gateway keeps CoinGecko and Jupiter keys server-side. Hosted deployment and key setup are in [docs/SUPABASE.md](docs/SUPABASE.md).
+Deferred mainnet checkout code can estimate an input amount from current token and USDC prices, inspect balance/liquidity and metadata verification, then review the executable route. It is inactive in this devnet-only build. For that future token-to-USDC checkout, CoinGecko on-chain endpoints supply token price, metadata, mint/freeze-authority information and pool reserves. Unknown or active authorities and insufficient reserves fail acceptance. Metadata verification is reported separately from settlement verification. The gateway keeps CoinGecko and Jupiter keys server-side. Hosted deployment and key setup are in [docs/SUPABASE.md](docs/SUPABASE.md).
 
 ## How Solana Mobile is used
 
@@ -72,6 +72,8 @@ cd android && ./gradlew :app:assembleDebug :app:testDebugUnitTest --max-workers=
 The migration replaces the earlier chain integration, local signer/recovery paths, contract tooling and event backend with Solana MWA, SOL/SPL transfers, NFC/QR request references, payment reconciliation, fresh Solana identity, server-side CoinGecko pricing and guarded mainnet swap checkout. The existing native NFC transport is retained. The landing page is documentation/marketing and is not the Android product.
 
 ## Release and submission
+
+Release builds intentionally block screenshots and screen recordings with Android `FLAG_SECURE`; a black ADB capture does not mean the app is blank. Use a debug build for development captures.
 
 Use [release signing instructions](docs/RELEASE_SIGNING.md), a protected release keystore and a real HTTPS gateway. CI separates unsigned compilation from protected signing. A debug or throwaway-signed APK is not a production release.
 

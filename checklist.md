@@ -38,7 +38,7 @@ Updated 11 December 2026. Checked items have implementation or verification evid
 - [x] Hosted gateway health reports `pricesConfigured: true`; authenticated price calls return fresh SOL/USDC INR/USD data and the token endpoint returns real CoinGecko/GeckoTerminal data. No fabricated or stale checkout price was used.
 - [x] Verify Supabase valid/tampered signatures, replay rejection, exact lookup, case preservation, cluster isolation, enumeration denial and release; run SQL proof/permission checks and issue review.
 - [x] Verify initial Android MWA username registration, username lookup/payment, address payment and app-generated open-amount QR receive on real devnet transactions with the restored original UI. Those earlier payments used the direct-transfer stage.
-- [ ] Complete the final packaged-APK pass through the newly deployed program: native MWA payment, hosted INR request, receipt persistence and cold-install on-chain history recovery. Build/acceptance is in progress.
+- [ ] Complete the final packaged-APK walkthrough through the newly deployed program: native MWA payment, hosted INR request, receipt persistence and cold-install on-chain history recovery. **Deferred at the user's request on 11 December to prioritize delivery.** Live CLI program settlement and automated recovery tests passed; they do not substitute for this final native walkthrough.
 
 ## Automated checks
 
@@ -49,10 +49,10 @@ Updated 11 December 2026. Checked items have implementation or verification evid
 - [x] Anchor Clippy with warnings denied and Rust formatting.
 - [x] 37 Deno Edge Function tests and 4 Rust gateway tests; prior Rust fmt/clippy checks pass.
 - [x] Production Android JavaScript bundle resolves with program integration and updated dependencies.
-- [x] 42 Android JVM tests, debug APK and release lint passed in the earlier migration stage; current packaged rebuild is followed above.
+- [x] 42 Android JVM tests, debug APK and release lint passed. The final Anchor-integrated release APK with the client-state correction compiled successfully (721 tasks; final incremental build 5m24s). The local review APK verifies with v2/v3 development signatures.
 - [x] Website production build passes; Vite's large-chunk warning remains non-blocking.
 - [x] Active-chain and tracked-secret checks pass; env, private wallets, program keypairs and build directories are ignored.
-- [x] GitHub application checks and release compilation passed for `c7af84f`; production signing correctly skipped. New Anchor integration CI is followed after its push.
+- [x] GitHub application checks and the independent Linux Anchor build/tests passed for `1d15dc5`; production signing is isolated from unsigned compilation. The same final source passed local `program:verify` and Android release/JVM checks; final GitHub workflow statuses should be read from PR #2.
 
 ## Live evidence
 
@@ -63,6 +63,16 @@ Program SOL payment: `fvgp2aiUEA66gBXuijLzPBsKCzX1RjXBfFmp2kMVuhdzSDGDs7MrWXobTG
 Program SPL fixture payment: `3X6b7oZc3REK4psLsMr4hXPBdNpDMz4KyG2EKfFRYsAeh2XX3nLhm5SCqAQWB2UXAZKnbW6caVprop8PZJSKKgk2`. Mint `Arimtey5ZXWVwtpT9bQNuUYZERiBo2Le9NreuUeShDtt` is an isolated test mint, **not Circle USDC**.
 
 Earlier direct-transfer Android evidence: username `JMLFNsoeo7w2VZZiCJTLY3mubG6SQ1zM2zh44syKmWY4KzG6x9ohy1Wtp4mCF3umRBdBTgY9nLiFZcYKx7UrgD4`; address `cDJNhKGJLZR4JrpN8TvjV81fv59xZqv6cPqYL4jxPeds8oD6EPd1wYjCkQ9qnAjwHyDZGAxBPeF6XMEwcBdWGmr`; receive `57eFfXPmF8zzsAxNy4FvvFUKJLAjEBgzfno3wVqe3D7RHNATect7rRUMgyqY8hv612MJsCPHgg7e9VRPhThURSW9`. All explorer links must select **devnet**.
+
+## Final integration notes
+
+- [x] Clear a previous username and fee estimate when a new payment request opens, and clear obsolete fee estimates when changing payment modes/assets. No layout or styling changes.
+- [x] Recompare every original screen StyleSheet body against `b749b3e`: all 12 match.
+- [x] Confirm the installed release renders onboarding through its native UI hierarchy. Black ADB captures are expected because release `FLAG_SECURE` blocks screenshots; this is not a blank app screen. Keep the protection enabled.
+- [x] Re-run final `program:verify` after the client-state correction: 17 Anchor, 19 protocol and 42 Jest tests, TypeScript, Clippy, IDL, chain/secrets and production JS passed. Tested ELF remains identical to the deployed program; no unnecessary redeployment.
+- [x] Build the final installable review APK at `.scratchpad/tappay-devnet-review.apk`, signed with the public development certificate. SHA-256: `441dfa186864ee899dd01c73b0fc52ff6da5f30d43456a6dff14655d8806823e`.
+- [x] Add `takeover.md` with deployment/configuration, evidence, limitations and continuation steps. Provider/private keys are excluded.
+- [ ] Complete the deferred native walkthrough above before claiming full packaged-app acceptance.
 
 ## Remaining external acceptance / release gates
 
