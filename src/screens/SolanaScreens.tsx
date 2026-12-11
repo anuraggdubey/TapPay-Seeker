@@ -40,7 +40,11 @@ import {
   WRAPPED_SOL_MINT,
   getExplorerTxUrl,
 } from '../config/solana';
-import { formatAtomic, fiatToAtomic } from '../utils/amounts';
+import {
+  formatAtomic,
+  fiatToAtomic,
+  estimateSwapInput,
+} from '../utils/amounts';
 import { validateAddress, validateAmount } from '../utils/validation';
 import { decodePaymentRequest, encodePaymentRequest } from '../utils/apdu';
 import {
@@ -52,6 +56,7 @@ import {
 } from '../services/tapPayment';
 import {
   getPrices,
+  getTokenMarket,
   requireFreshPrices,
   type PriceSnapshot,
 } from '../services/prices';
@@ -74,6 +79,7 @@ import {
   openNfcSettings,
   readReceiverAddress,
 } from '../services/nfcReader';
+import { getTokenBalance } from '../services/tokens/tokenBalance';
 import { getActiveRpcUrl, setCustomRpc } from '../services/connection';
 import type { PaymentIntent, PaymentRecord } from '../types/payment';
 const useNav = () =>
@@ -300,6 +306,8 @@ export function HomeScreen() {
   );
 }
 export function SendPaymentScreen() {
+  const { address } = useWallet();
+  const [marketNote, setMarketNote] = useState('');
   const nav = useNav(),
     route = useRoute(),
     params = route.params as { intent?: PaymentIntent } | undefined;
@@ -330,7 +338,12 @@ export function SendPaymentScreen() {
       [],
     ),
   );
-  useEffect(() => {const sub = AppState.addEventListener('change', state => {if(state !== 'active') setScan(false);}); return () => sub.remove();}, []);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state !== 'active') setScan(false);
+    });
+    return () => sub.remove();
+  }, []);
   const scanner = useCodeScanner({
     codeTypes: ['qr'],
     onCodeScanned: codes => {
@@ -456,11 +469,19 @@ export function SendPaymentScreen() {
           <Field
             label="Input mint (empty = direct USDC)"
             value={swapMint}
-            onChangeText={setSwapMint}
+            onChangeText={value => {
+              setSwapMint(value);
+              setSwapAmount('');
+              setMarketNote('');
+            }}
           />
           <Button
             title="Use native SOL"
-            onPress={() => setSwapMint(WRAPPED_SOL_MINT)}
+            onPress={() => {
+              setSwapMint(WRAPPED_SOL_MINT);
+              setSwapAmount('');
+              setMarketNote('');
+            }}
           />
           <Field
             label="Exact input token amount"
@@ -468,6 +489,53 @@ export function SendPaymentScreen() {
             onChangeText={setSwapAmount}
             numeric
           />
+          <Button
+            title="Estimate input with CoinGecko"
+            disabled={task.busy || !swapMint}
+            onPress={() =>
+              void task.run(async () => {
+                if (!address || !validateAddress(swapMint))
+                  throw new Error(
+                    'Connect a wallet and enter a valid input mint',
+                  );
+                const [prices, market, balance] = await Promise.all([
+                  getPrices(),
+                  getTokenMarket(swapMint),
+                  getTokenBalance(
+                    address,
+                    swapMint === WRAPPED_SOL_MINT ? null : swapMint,
+                  ),
+                ]);
+                requireFreshPrices(prices);
+                if (
+                  !market.eligible ||
+                  !market.priceUsd ||
+                  Date.now() - market.updatedAt > 120000
+                )
+                  throw new Error(
+                    market.reasons.join('. ') || 'Token pricing unavailable',
+                  );
+                setSwapAmount(
+                  estimateSwapInput(
+                    intent.amount,
+                    prices['usd-coin'].usd,
+                    market.priceUsd,
+                    balance.decimals,
+                  ),
+                );
+                setMarketNote(
+                  `${market.symbol} market price $${market.priceUsd}. Balance ${
+                    balance.display
+                  }. Pool reserve $${
+                    market.reserveUsd || 'unknown'
+                  }. Metadata ${
+                    market.verified ? 'verified by provider' : 'unverified'
+                  }. Estimate includes 0.5% slippage margin; review the executable quote before signing.`,
+                );
+              })
+            }
+          />
+          <Copy>{marketNote}</Copy>
           <Attribution />
         </Card>
       ) : null}
@@ -479,6 +547,7 @@ export function SendPaymentScreen() {
           <Copy>
             Account rent: {formatAtomic(preview.built.rentLamports, 9)} SOL
           </Copy>
+          <Copy>Input mint: {preview.inputMint || 'native SOL'}</Copy>
           <Copy>
             Paying {preview.inputAmount} {preview.inputSymbol}. Approval expires
             30 seconds after review.

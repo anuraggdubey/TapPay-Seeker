@@ -84,7 +84,7 @@ export const KeypadSimulator: React.FC = () => {
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#836ef9' }} />
                 <span style={{ fontSize: '15px', color: '#e2e4ed' }}>
-                  Decentralized registry mapped to EVM addresses
+                  Wallet-verified handles mapped to Solana addresses
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>

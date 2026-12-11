@@ -40,7 +40,7 @@ export const PlayBentoGrid: React.FC<PlayBentoGridProps> = ({ variant = 'waitlis
       <div className="play-bento-col">
         <div className="play-bento-card play-bento-card--green">
           <div>
-            <h3>100% Non-Custodial &amp; Keystore secured</h3>
+            <h3>Non-custodial wallet approval</h3>
             <p>Keys stay on your device. Zero escrow.</p>
           </div>
           <ShieldCheck size={44} color="var(--signal)" strokeWidth={1.8} className="play-bento-icon" />

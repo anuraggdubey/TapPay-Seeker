@@ -1,3 +1,5 @@
+> Historical pre-migration reference, not supported by the Solana app. See README.md and docs/SUPABASE.md for current behavior.
+
 # Passkey recovery: design
 
 Status: accepted · Tracks: [#44](https://github.com/anuraggdubey/Tap-Pay/issues/44) (design), [#46](https://github.com/anuraggdubey/Tap-Pay/issues/46) (crypto, storage, restore), [#45](https://github.com/anuraggdubey/Tap-Pay/issues/45) (Settings UI)

@@ -89,7 +89,7 @@ const InteractivePhone: React.FC<PhoneProps> = ({ val, setVal, paid, onPay, isMo
             >
               <Check size={24} style={{ margin: '0 auto 4px' }} />
               <div style={{ fontSize: '14px', fontWeight: 700 }}>Sent {val} SOL</div>
-              <div style={{ fontSize: '11px', opacity: 0.8 }}>Settled in seconds, on any chain</div>
+              <div style={{ fontSize: '11px', opacity: 0.8 }}>Wallet-approved payments on Solana</div>
             </div>
           ) : (
             <button
@@ -432,7 +432,7 @@ export const CenterPhoneShowcase: React.FC = () => {
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <span style={{ fontSize: '11px', fontWeight: 800, color: '#EA580C', letterSpacing: '0.06em' }}>
-                  FEATURE 04 · ON-CHAIN IDENTITY
+                  FEATURE 04 · WALLET-VERIFIED IDENTITY
                 </span>
                 <span style={{ fontSize: '12px', color: '#6C628A' }}>04 / 04</span>
               </div>

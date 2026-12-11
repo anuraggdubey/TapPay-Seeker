@@ -1,129 +1,78 @@
 # TapPay Seeker
 
-Native Android tap-to-pay for [Seeker](https://docs.solanamobile.com). Two phones touch, a Solana wallet signs, and the merchant is paid in USDC. CoinGecko prices the charge in local currency, starting with INR.
+Native Android NFC and QR payments on Solana, with wallet approval through Mobile Wallet Adapter and server-side CoinGecko pricing. A recipient requests an INR amount, the payer reviews the binding USDC amount, and TapPay verifies settlement before showing a confirmed receipt.
 
-This repo builds on an earlier EVM version of TapPay. New work since 1 Dec 2026 is the Seeker product: Solana settlement, CoinGecko prices, and a native Android wallet flow. The phone source in this repo is still that earlier wallet. The port is specified in the docs below and is the remaining code work.
+**Status:** Solana migration in progress on `codex/solana-coingecko`. See [checklist.md](checklist.md) for verified checks and release prerequisites. No production APK or completed physical-device acceptance is claimed.
 
-**Price data by [CoinGecko](https://www.coingecko.com/?utm_source=tappay-seeker&utm_medium=referral).** On-chain pool and token data, when shown, is **on-chain data provided by [GeckoTerminal](https://www.geckoterminal.com/)**. Follow the [attribution guide](https://brand.coingecko.com/resources/attribution-guide). Do not describe TapPay as a CoinGecko partner.
+## Run locally
 
-## What it is
+Requires Node 24+, npm, JDK 17, Android SDK 36 / NDK 27.1.12297006, and Rust 1.94+ for the optional standalone gateway.
 
-TapPay Seeker is a native Android app for the Solana Seeker phone. A merchant prices a payment in rupees. The customer taps, pays with SOL or whatever SPL token they hold, and the merchant receives USDC. NFC carries the request. A Solana Pay QR is the fallback when a second phone has no NFC.
+```sh
+npm ci
+cp .env.example .env
+npm start
+npm run android
+```
 
-## Who it is for
+Configure only public client values in root `.env`. Rebuild/restart Metro with `--reset-cache` after changing them. Use an Android wallet supporting Mobile Wallet Adapter on the configured cluster. TapPay never accepts a seed phrase or wallet private key.
 
-A person in India paying another person, or a small merchant, without pasting a long account address. The merchant thinks in INR. The customer spends the token they already hold.
+`PRICE_PROXY_URL` can point to the hosted Supabase `market-gateway` function or the standalone Rust gateway. For hosted functions use the project's legacy anon JWT as `TAPPAY_SUPABASE_ANON_KEY` because the gateway verifies JWTs. The username function performs its own wallet-signature authentication. Public API configuration is embedded in the APK; provider secrets must never be added there.
 
-## Features
+```sh
+# Optional standalone price gateway: put provider keys only in backend/.env
+cd backend
+cp .env.example .env
+cargo run
+```
 
-- Tap to pay over NFC (Host Card Emulation), plus a Solana Pay QR.
-- `@username` instead of a raw address.
-- Merchant amount in INR (or another CoinGecko fiat). Customer sees the token amount.
-- Pay with SOL, USDC, or another SPL token. Merchant settlement is USDC.
-- CoinGecko price, plus a basic token check (mint authority, freeze authority, pool reserve) before an unknown token is accepted.
-- Wallet connect and sign through Mobile Wallet Adapter or Seeker Connect. Judges can use the Fake Wallet.
-- Non-custodial. TapPay does not hold keys.
+For local Android testing, `adb reverse tcp:8080 tcp:8080` connects phone loopback to the Rust server. Release builds permit remote HTTPS only; loopback is allowed for the encrypted MWA transport.
 
 ## How CoinGecko API is used
 
-The phone never holds the API key. A small backend the owner controls calls the Pro API (`https://pro-api.coingecko.com/api/v3`, header `x-cg-pro-api-key`) with the complimentary Analyst key. Demo (`https://api.coingecko.com/api/v3`, header `x-cg-demo-api-key`) is the fallback toggle.
+The gateway batches SOL and USDC prices in INR/USD, caches requests, preserves source timestamps and flags stale data. INR receive requests require a fresh USDC/INR quote and round up to the smallest USDC unit. The UI attributes CoinGecko.
 
-| Job | Endpoint |
-| --- | --- |
-| SOL and USDC in INR and USD | `GET /simple/price` |
-| Any Solana mint, USD | `GET /onchain/simple/networks/solana/token_price/{addresses}` |
-| INR for that mint | USD price times USDC/INR from `/simple/price` |
-| Token sanity check | `GET /onchain/networks/solana/tokens/{address}/info` and that token's pools |
-| Confirm INR is a supported fiat | `GET /simple/supported_vs_currencies` |
-
-Details, example requests, and plan limits: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
-
-## How Solana is used
-
-The customer connects a Solana wallet and signs a transfer. USDC moves to the merchant. SOL pays the fee. Another SPL token is either transferred directly on devnet or swapped to USDC on mainnet (Jupiter), after CoinGecko says the pool is deep enough. A memo ties the NFC session to the transaction. `@username` still resolves off-chain, then the payee is a Solana address.
+The payer can estimate an exact input amount from current token and USDC prices, inspect balance/liquidity and metadata verification, then review the executable route. For mainnet token-to-USDC checkout, CoinGecko on-chain endpoints supply token price, metadata, mint/freeze-authority information and pool reserves. Unknown or active authorities and insufficient reserves fail acceptance. Metadata verification is reported separately from settlement verification. The gateway keeps CoinGecko and Jupiter keys server-side. Hosted deployment and key setup are in [docs/SUPABASE.md](docs/SUPABASE.md).
 
 ## How Solana Mobile is used
 
-The Seeker build starts from `npx solana-mobile@latest create` (Expo or Kotlin template). Connect and sign use Mobile Wallet Adapter 2.0, with Seeker Connect on a certified device. The demo runs on any Android device or emulator with the Fake Wallet. SKR / Seeker Genesis Token and a dApp Store-ready APK are bonus, not required to submit.
+Mobile Wallet Adapter connects, reauthorizes, signs username ownership messages and signs/sends versioned payments. The native Android app contains Kotlin reader mode and a Java HostApduService for Type 4 NDEF. The receiver advertises a Solana Pay transfer URL; the payer reads it over NFC or scans its QR with the native camera. Wallet approval follows explicit recipient, amount, fee and rent review.
 
-## Tech stack
+SOL and classic SPL Token transfers use existing Solana programs; **no custom custody program is required**. Mainnet optionally composes Jupiter Swap V2 instructions and an exact USDC transfer in one atomic transaction. Devnet supports direct SOL and Circle test USDC. Quote and request expiry are enforced before wallet invocation; blockhash expiry bounds the signed attempt. A reference alone is never settlement evidence: the verifier checks the actual successful transfer, mint, recipient ATA, authority, amount and recipient net credit.
 
-| Layer | Today in this repo | Seeker target |
-| --- | --- | --- |
-| Phone | React Native 0.87 bare workflow, TypeScript, Android HCE in Kotlin/Java | Official Solana Mobile template (Expo/React Native or Kotlin) plus the existing NFC UI |
-| Wallet | On-device key, `ethers` v6 | Mobile Wallet Adapter or Seeker Connect |
-| Chain | Earlier EVM wallet, Solidity ledgers, Hardhat | `@solana/kit` or `@solana/web3.js`, `@solana/spl-token`, `@solana/pay` |
-| Prices | Hardcoded fiat table in the phone | CoinGecko via a backend proxy |
-| Identity | Supabase `@username` | Same service, Solana addresses |
-| Gateway | Rust (Axum) payment indexer | Same process, plus the CoinGecko proxy; Solana logs instead of EVM logs |
-| Site | Vite + React landing page in `web/` | Unchanged role: marketing site on Vercel |
+The official Solana Mobile CLI baseline was generated and adapted into the existing native shell. See [template provenance and eligibility caveat](docs/SOLANA_MOBILE_TEMPLATE.md). Retaining the bare native shell differs from running the generated Expo application unchanged.
 
-## Setup
+## Identity, history and recovery
 
-The landing page and the phone app are separate.
+Fresh Supabase migrations implement exact handle lookup, case-sensitive Solana addresses, cluster isolation, expiring Ed25519 challenges, atomic single-use proof consumption, a 60-day release cooldown, hashed rate buckets and cleanup jobs. Anonymous clients cannot enumerate or modify identity tables.
 
-Landing page (Vercel project root `web/`):
+Payment intents are saved before invoking the wallet. Account/cluster history is encrypted with AES-GCM and a device-protected key. Unknown submissions are reconciled by reference before another attempt is permitted. Incoming intents also persist so a backgrounded receiver can discover settlement later. History is TapPay activity recorded on this device, not a complete account indexer. Wallet recovery belongs to the connected wallet.
 
-```bash
-cd web
-cp .env.example .env
-npm ci
-npm run build
+## Verification
+
+```sh
+npm run typecheck
+npm run test:protocol
+npm test
+npm run lint
+npm run check:chain
+npm run check:secrets
+npx deno test --config supabase/deno.json --deny-net --deny-env supabase/functions
+cargo test --manifest-path backend/Cargo.toml
+cargo clippy --manifest-path backend/Cargo.toml --all-targets -- -D warnings
+npm ci --prefix web
+npm run web:build
+cd android && ./gradlew :app:assembleDebug :app:testDebugUnitTest --max-workers=2
 ```
 
-Phone app (the tree that still needs the port in [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md)):
+`npm run test:smoke` uses only an isolated ignored devnet keypair and sends a small test payment when funded. `npx tsx scripts/identity-smoke.ts` checks the configured live identity service with that keypair. It registers and releases a unique test handle. Never use a funded mainnet account for these tests.
 
-```bash
-cp .env.example .env
-npm ci
-npm start
-npx react-native run-android
-```
+## New work since 1 December 2026
 
-`.env.example` has placeholder names only. Never commit `.env` or an API key. The CoinGecko key belongs on the server, not in the APK and not in git.
+The migration replaces the earlier chain integration, local signer/recovery paths, contract tooling and event backend with Solana MWA, SOL/SPL transfers, NFC/QR request references, payment reconciliation, fresh Solana identity, server-side CoinGecko pricing and guarded mainnet swap checkout. The existing native NFC transport is retained. The landing page is documentation/marketing and is not the Android product.
 
-## Screenshots
+## Release and submission
 
-Add 2–4 captures before submission. Drop files in `docs/screenshots/` and link them here.
+Use [release signing instructions](docs/RELEASE_SIGNING.md), a protected release keystore and a real HTTPS gateway. CI separates unsigned compilation from protected signing. A debug or throwaway-signed APK is not a production release.
 
-1. Home, balance in INR, CoinGecko attribution visible.
-2. Confirm sheet: token, INR price, USDC the merchant receives.
-3. NFC tap or Solana Pay QR.
-4. Fake Wallet connect and sign on an Android emulator.
-
-## What is new since 1 Dec 2026
-
-The hackathon window opened 1 Dec 2026, 00:00 UTC (1 Dec 2026, 05:30 IST). New in this repo since then:
-
-- This project as the Seeker entry (a fresh copy, not a fork, no prior git history).
-- Product direction: native Android on Seeker, Solana settlement, CoinGecko prices, pay-with-any-token into USDC.
-- Landing-page copy for that product.
-- The port specification linked below.
-
-The Android payment code has not been switched to Solana yet. That is the work [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) lists, and it has to land before the deadline or the entry is only a landing page.
-
-## Docs
-
-| Doc | What it is |
-| --- | --- |
-| [docs/hackathon.md](docs/hackathon.md) | Long Tail rules, dates in UTC and IST, all five tracks, why this entry is Seeker Mobile Apps, submission checklist |
-| [docs/IDEA.md](docs/IDEA.md) | The same tap-to-pay idea on Solana, mapped to the judging criteria |
-| [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) | File-by-file port, CoinGecko, Seeker APK, day-by-day through the deadline |
-| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | What the repo has now, what to add, remove, and change, API reference, risks, how to win |
-| [docs/TapPay-Technical-Spec.md](docs/TapPay-Technical-Spec.md) | NFC and product behaviour to keep |
-| [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md) | How the APK is signed |
-| [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | How to change the repo |
-
-## Track
-
-[Long Tail: Seeker Mobile Apps with CoinGecko Data](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data). One project, one track. This one is the native Android app, so it is not also entered as a consumer web app.
-
-Submission needs a public GitHub repo, an installable APK linked from this README, and a demo video of at most 3 minutes (YouTube, Loom, or X) that shows connect and sign. This repository is private until the owner publishes it. Do not put the video or a live site URL here until they exist.
-
-## Team
-
-| | Name | X |
-| --- | --- | --- |
-| | **Anurag Dubey** — Founder | [@anuraggdubeyy](https://x.com/anuraggdubeyy) |
-| | **Aditya Nishad** — Co-founder | [@AdityaNishad987](https://x.com/AdityaNishad987) |
-| | **Misbah Ansari** — UI/UX | [@Misbahtwts](https://x.com/Misbahtwts) |
+Outstanding submission artifacts are explicitly tracked in [checklist.md](checklist.md): current 2-4 Android screenshots, a public wallet-flow video of at most 3 minutes, an installable signed APK link, public repository visibility and the human-owned submission. Existing images in `docs/screenshots/social` predate the migration and are not proof of this flow.

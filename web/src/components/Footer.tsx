@@ -48,7 +48,7 @@ const COLUMNS: { title: string; links: { label: string; to?: string; href?: stri
     title: 'Trust',
     links: [
       { label: 'Non-custodial keys', to: '/#security' },
-      { label: 'Android Keystore', to: '/#security' },
+      { label: 'Wallet approval', to: '/#security' },
       { label: 'Host card emulation', to: '/#security' },
       { label: 'On-chain settlement', to: '/#security' },
     ],
