@@ -31,6 +31,8 @@ export function referenceInstruction(
   ix: TransactionInstruction,
   reference: string,
 ): TransactionInstruction {
+  const key = new PublicKey(reference);
+  if (key.equals(ix.programId) || ix.keys.some(account => account.pubkey.equals(key))) throw new Error('Payment reference must be distinct from transfer accounts');
   ix.keys.push({
     pubkey: new PublicKey(reference),
     isSigner: false,

@@ -164,8 +164,10 @@ export async function signMessage(
 export async function signAndSend(
   transaction: VersionedTransaction,
   owner: string,
+  beforeSigning?: () => Promise<void>,
 ): Promise<string> {
   return withAuthorizedWallet(owner, async wallet => {
+    await beforeSigning?.();
     const [signature] = await wallet.signAndSendTransactions({
       transactions: [transaction],
       skipPreflight: false,

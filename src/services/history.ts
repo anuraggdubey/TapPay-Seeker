@@ -29,6 +29,10 @@ export const getHistoryError = (owner: string): string | undefined => state(owne
 export async function recordTransaction(record: PaymentRecord): Promise<void> {
   const s = state(record.walletAddress);
   await initHistory(record.walletAddress);
+  const previous = s.rows.find(row => row.id === record.id);
+  // A slower poll or a late wallet response must never downgrade a verified receipt.
+  if (previous?.status === 'confirmed' && record.status !== 'confirmed') return;
+  if (previous?.signature && !record.signature) record = {...record, signature: previous.signature};
   const next = s.rows.filter(row => row.id !== record.id);
   s.rows = [record, ...next]; emit();
   const snapshot = JSON.stringify(s.rows);

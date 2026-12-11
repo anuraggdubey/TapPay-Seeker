@@ -2,10 +2,13 @@ import {readFileSync,existsSync,mkdirSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {Connection,Keypair} from '@solana/web3.js';
 import {buildDirectPayment,verifyPayment} from '../src/services/solanaTransactions';
+import {getMint} from '@solana/spl-token';
+import {USDC_MINT} from '../src/config/solana';
 import type {PaymentIntent} from '../src/types/payment';
 async function main(){
  if(process.env.SOLANA_CLUSTER&&process.env.SOLANA_CLUSTER!=='devnet')throw new Error('Smoke test refuses non-devnet');
- const rpc=new Connection(process.env.SOLANA_RPC_URL||'https://api.devnet.solana.com','confirmed');assert.equal(await rpc.getGenesisHash(),'EtWTRABZaYq6iMfeYKouRu166VU2xqa1');
+ const rpc=new Connection(process.env.SOLANA_RPC_URL||'https://api.devnet.solana.com','confirmed');assert.equal(await rpc.getGenesisHash(),'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG');
+ const usdc=await getMint(rpc,USDC_MINT);assert.equal(usdc.decimals,6);assert.ok(usdc.isInitialized);console.log('PASS live devnet genesis and Circle USDC mint (6 decimals)');
  mkdirSync('.secrets',{recursive:true});const path='.secrets/devnet-payer.json';if(!existsSync(path)){const key=Keypair.generate();writeFileSync(path,JSON.stringify(Array.from(key.secretKey)));}
  const payer=Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(path,'utf8'))));const balance=await rpc.getBalance(payer.publicKey);
  if(balance<3000000)throw new Error(`Devnet test account ${payer.publicKey.toBase58()} needs at least 0.003 SOL. Fund only this devnet address with the official faucet.`);
