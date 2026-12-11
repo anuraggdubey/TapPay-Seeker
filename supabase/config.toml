@@ -5,3 +5,6 @@ verify_jwt = false
 verify_jwt = true
 [functions.waitlist-confirm]
 verify_jwt = true
+
+[functions.market-gateway]
+verify_jwt = true
