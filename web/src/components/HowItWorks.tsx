@@ -5,7 +5,7 @@ export const HowItWorks: React.FC = () => {
   const steps = [
     {
       num: '01',
-      title: 'Generate Wallet in 1 Tap',
+      title: 'Connect your Solana wallet',
       desc: 'Open TapPay on Android. Connect a Seeker wallet with Mobile Wallet Adapter. Keys stay in the wallet, not on a TapPay server.',
       tag: '100% SELF-CUSTODIAL',
       icon: Smartphone,
@@ -14,20 +14,20 @@ export const HowItWorks: React.FC = () => {
       num: '02',
       title: 'Claim Your @username',
       desc: 'Claim an @username that maps to your Solana address, so people can pay you without pasting a long account.',
-      tag: 'ON-CHAIN IDENTITY',
+      tag: 'WALLET-VERIFIED IDENTITY',
       icon: UserPlus,
     },
     {
       num: '03',
-      title: 'Fund on Any Chain',
-      desc: 'Hold SOL for fees, plus USDC or any SPL token. CoinGecko turns a merchant price in INR into the token amount.',
+      title: 'Fund your Solana account',
+      desc: 'Hold SOL for fees, plus USDC or an eligible SPL token. CoinGecko turns a merchant price in INR into the token amount.',
       tag: 'SOLANA',
       icon: Droplets,
     },
     {
       num: '04',
       title: 'Hold Phones Back-to-Back',
-      desc: 'Receiver opens Receive. Sender enters an amount in INR, taps phones together, and Solana settles the payment, with USDC as the merchant balance.',
+      desc: 'Receiver opens Receive. Recipient enters an amount in INR, taps phones together, and Solana settles the payment, with USDC as the merchant balance.',
       tag: 'CONTACTLESS SETTLEMENT',
       icon: Radio,
     },

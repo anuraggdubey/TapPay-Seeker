@@ -1,3 +1,5 @@
+> Historical pre-migration reference, not supported by the Solana app. See README.md and docs/SUPABASE.md for current behavior.
+
 # Supabase — Mainnet username registry
 
 The checked-in username table still stores EVM addresses and chain id 143. The Seeker port stores a Solana address and drops that check. See [BUILD_PLAN.md](BUILD_PLAN.md). Existing handles can stay. Users do not need a second signup if you migrate the address column.
