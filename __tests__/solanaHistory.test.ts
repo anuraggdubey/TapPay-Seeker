@@ -65,3 +65,23 @@ it('never regresses a verified receipt when an older reconciliation finishes lat
   expect(getTransactionHistory('receiptOwner')[0].status).toBe('confirmed');
   expect(getTransactionHistory('receiptOwner')[0].signature).toBe('settled');
 });
+
+it('preserves a resolved handle when an earlier RPC snapshot confirms later', async () => {
+  const row: any = {
+    id: 'named',
+    walletAddress: 'namedOwner',
+    cluster: 'devnet',
+    status: 'pending',
+    signature: 'sig',
+    counterpartyUsername: 'recipient',
+  };
+  await recordTransaction(row);
+  await recordTransaction({
+    ...row,
+    status: 'confirmed',
+    counterpartyUsername: undefined,
+  });
+  expect(getTransactionHistory('namedOwner')[0].counterpartyUsername).toBe(
+    'recipient',
+  );
+});

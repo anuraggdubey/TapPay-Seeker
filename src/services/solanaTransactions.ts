@@ -18,7 +18,7 @@ import {
   decodeTransferCheckedInstruction,
 } from '@solana/spl-token';
 import { MEMO_PROGRAM } from '../config/solana';
-import { parseAtomic } from '../utils/amounts';
+import { parseAtomic, formatAtomic } from '../utils/amounts';
 import type { PaymentIntent } from '../types/payment';
 export interface BuiltPayment {
   transaction: VersionedTransaction;
@@ -176,6 +176,7 @@ export interface VerifiedPayment {
   sender: string;
   slot: number;
   feeLamports: string;
+  amount: string;
 }
 export async function verifyPayment(
   rpc: Connection,
@@ -198,6 +199,7 @@ export async function verifyPayment(
   const recipient = new PublicKey(intent.recipient);
   let expected: bigint;
   let total = 0n;
+  let netCredit: bigint | undefined;
   let sender: string | undefined;
   let decimals = 9;
   if (intent.mint) {
@@ -230,18 +232,15 @@ export async function verifyPayment(
     );
     decimals = post.uiTokenAmount.decimals;
     try {
-      if (
+      netCredit =
         BigInt(post.uiTokenAmount.amount) -
-          BigInt(pre?.uiTokenAmount.amount || '0') <
-        parseAtomic(intent.amount, decimals)
-      )
-        return null;
+        BigInt(pre?.uiTokenAmount.amount || '0');
     } catch {
       return null;
     }
   }
   try {
-    expected = parseAtomic(intent.amount, decimals);
+    expected = intent.amount ? parseAtomic(intent.amount, decimals) : 0n;
   } catch {
     return null;
   }
@@ -296,12 +295,20 @@ export async function verifyPayment(
       index < 0 ||
       BigInt(result.meta.postBalances[index]) -
         BigInt(result.meta.preBalances[index]) <
-        expected
+        (intent.amount ? expected : total)
     )
       return null;
   }
+  if (!intent.amount) expected = total;
+  if (expected <= 0n || (netCredit !== undefined && netCredit < expected))
+    return null;
   return total === expected && sender
-    ? { sender, slot: result.slot, feeLamports: String(result.meta.fee) }
+    ? {
+        sender,
+        slot: result.slot,
+        feeLamports: String(result.meta.fee),
+        amount: formatAtomic(total, decimals),
+      }
     : null;
 }
 export async function findPayment(

@@ -2,10 +2,10 @@ import {PublicKey} from '@solana/web3.js';
 
 export type SolanaCluster = 'devnet' | 'mainnet-beta';
 const configuredCluster = process.env.SOLANA_CLUSTER || 'devnet';
-if (configuredCluster !== 'devnet' && configuredCluster !== 'mainnet-beta') {
-  throw new Error('SOLANA_CLUSTER must be devnet or mainnet-beta');
+if (configuredCluster !== 'devnet') {
+  throw new Error('This build is restricted to Solana devnet');
 }
-export const CLUSTER: SolanaCluster = configuredCluster;
+export const CLUSTER = configuredCluster as SolanaCluster;
 export const USDC_MINTS = {
   devnet: '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU',
   'mainnet-beta': 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',

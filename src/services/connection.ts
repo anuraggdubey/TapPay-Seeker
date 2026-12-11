@@ -26,3 +26,10 @@ export async function loadRpc(): Promise<void> {
   if (stored) { current = new Connection(stored, 'confirmed'); verified = undefined; }
 }
 export const getActiveRpcUrl = (): string => current.rpcEndpoint;
+
+export async function resetRpc(): Promise<void> {
+ const candidate = new Connection(RPC_URL, 'confirmed');
+ await assertCluster(candidate);
+ await AsyncStorage.removeItem(`tappay:rpc:${CLUSTER}`);
+ current=candidate; verified=Promise.resolve();
+}

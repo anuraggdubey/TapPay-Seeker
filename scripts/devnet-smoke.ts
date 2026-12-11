@@ -5,7 +5,12 @@ import {
   buildDirectPayment,
   verifyPayment,
 } from '../src/services/solanaTransactions';
-import { getMint } from '@solana/spl-token';
+import {
+  createMint,
+  getOrCreateAssociatedTokenAccount,
+  mintTo,
+  getMint,
+} from '@solana/spl-token';
 import { USDC_MINT } from '../src/config/solana';
 import type { PaymentIntent } from '../src/types/payment';
 async function main() {
@@ -47,13 +52,39 @@ async function main() {
   const receiver = Keypair.fromSecretKey(
     Uint8Array.from(JSON.parse(readFileSync(receiverPath, 'utf8'))),
   );
+  let mint: string | null = null;
+  if (process.argv.includes('--spl')) {
+    // Isolated test token, never represented as Circle USDC or a mainnet asset.
+    const fixture = Keypair.generate();
+    writeFileSync(
+      '.secrets/devnet-fixture-mint.json',
+      JSON.stringify(Array.from(fixture.secretKey)),
+    );
+    const token = await createMint(
+      rpc,
+      payer,
+      payer.publicKey,
+      null,
+      6,
+      fixture,
+    );
+    const source = await getOrCreateAssociatedTokenAccount(
+      rpc,
+      payer,
+      token,
+      payer.publicKey,
+    );
+    await mintTo(rpc, payer, token, source.address, payer, 2_000_000n);
+    mint = token.toBase58();
+    console.log('Created isolated devnet fixture mint:', mint, '(not USDC)');
+  }
   const intent: PaymentIntent = {
     version: 1,
     cluster: 'devnet',
     recipient: receiver.publicKey.toBase58(),
     reference: Keypair.generate().publicKey.toBase58(),
-    amount: '0.001',
-    mint: null,
+    amount: mint ? '1.25' : '0.001',
+    mint,
     expiresAt: Date.now() + 120000,
   };
   const built = await buildDirectPayment(
@@ -71,6 +102,9 @@ async function main() {
       signature,
       recipient: intent.recipient,
       amount: intent.amount,
+      mint,
+      feeLamports: built.feeLamports.toString(),
+      accountRentLamports: built.rentLamports.toString(),
       explorer: `https://explorer.solana.com/tx/${signature}?cluster=devnet`,
     }),
   );

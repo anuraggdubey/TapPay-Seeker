@@ -157,3 +157,21 @@ it('confirmed RPC status alone is insufficient without settlement verification',
   };
   expect((await reconcileRecord(row)).status).toBe('pending');
 });
+
+it('rechecks the review deadline after wallet authorization before requesting a signature', async () => {
+  const p = preview();
+  (recordTransaction as jest.Mock).mockResolvedValue(undefined);
+  (signAndSend as jest.Mock).mockImplementation(
+    async (_tx, _owner, beforeSigning) => {
+      p.createdAt = Date.now() - 31000;
+      await beforeSigning();
+      throw new Error('must not reach signing');
+    },
+  );
+  await expect(sendPreparedPayment(p)).rejects.toThrow(
+    'expired while authorizing',
+  );
+  expect((recordTransaction as jest.Mock).mock.calls.at(-1)[0].status).toBe(
+    'pending',
+  );
+});
