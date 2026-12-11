@@ -14,7 +14,8 @@ import {
   formatNfcErrorHint,
   type TapNfcErrorEvent,
 } from './tapNfcNative';
-import {decodeReceiverPayload} from '../utils/apdu';
+import {decodePaymentRequest} from '../utils/apdu';
+import type {PaymentIntent} from '../types/payment';
 
 export type NfcReadStatus =
   | 'SUCCESS'
@@ -27,6 +28,7 @@ export type NfcReadStatus =
 export interface NfcReadResponse {
   status: NfcReadStatus;
   receiverAddress: string | null;
+  intent?: PaymentIntent;
   sessionNonce?: string;
   requestedAmount?: string;
   requestedToken?: string;
@@ -215,7 +217,7 @@ export async function readReceiverAddress(
       options?.onHint,
     );
     
-    const payload = decodeReceiverPayload(text);
+    const payload = decodePaymentRequest(text);
     if (!payload) {
       return {
         status: 'INVALID_PAYLOAD',
@@ -226,10 +228,10 @@ export async function readReceiverAddress(
 
     return {
       status: 'SUCCESS',
-      receiverAddress: payload.receiverAddress,
-      sessionNonce: payload.sessionNonce,
+      receiverAddress: payload.recipient,
+      intent: payload,
       requestedAmount: payload.amount,
-      requestedToken: payload.tokenSymbol,
+      requestedToken: payload.mint || 'SOL',
       expiresAt: payload.expiresAt,
     };
   } catch (error: any) {
