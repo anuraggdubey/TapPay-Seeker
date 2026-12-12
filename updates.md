@@ -146,7 +146,7 @@ repository plan; no signing secrets were placed in an unprotected CI environment
 Domain-only PR #7 passed all checks, merged, and published the public certificate
 association. The production `/.well-known/assetlinks.json` returned HTTP 200 and JSON
 without a redirect. Keep the stable Vercel domain and signing identity. Certificate
-fingerprint and commands: [release signing](docs/RELEASE_SIGNING.md).
+fingerprint and commands: [release signing](README.md#release-builds).
 
 Final automated checks: 17 compiled Anchor, 28 protocol and 55 Jest tests,
 TypeScript, Clippy/IDL, chain/secrets and production Android JS bundle pass.

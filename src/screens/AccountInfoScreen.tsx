@@ -1,6 +1,6 @@
 /**
  * AccountInfoScreen — profile header, username (with claim), wallet address and
- * recovery phrase (phone-authentication protected, view-only) as iOS grouped lists.
+ * recovery data (phone-authentication protected) as iOS grouped lists.
  */
 
 import React, {useState, useEffect, useRef, useMemo, useCallback} from 'react';
@@ -16,6 +16,7 @@ import {
   AppState,
 } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
+import {useFocusEffect} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {useWallet} from '../context/WalletContext';
 import {useTheme} from '../context/ThemeContext';
@@ -33,6 +34,8 @@ import PressableScale from '../components/PressableScale';
 import type {AppColors} from '../theme';
 import {readLocalWallet} from '../services/localWalletStore';
 import {getWalletSession} from '../services/wallet';
+import {exportLocalSecretKey} from '../services/localWalletKeys';
+import WalletRecoveryDetails, {type WalletRecoveryData} from '../components/WalletRecoveryDetails';
 
 type Props = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'AccountInfo'>;
@@ -43,7 +46,8 @@ export default function AccountInfoScreen(_props: Props) {
   const {colors} = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [showSecretKey, setShowSecretKey] = useState(false);
-  const [revealedPhrase, setRevealedPhrase] = useState<string | null>(null);
+  const [recoveryData, setRecoveryData] = useState<WalletRecoveryData | null>(null);
+  const unlockAttempt = useRef(0);
   const [copiedAddr, setCopiedAddr] = useState(false);
   const autoHideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -90,15 +94,19 @@ export default function AccountInfoScreen(_props: Props) {
   }, [claimInput]);
 
   const hideSecretKey = useCallback(() => {
-    Animated.timing(fadeAnim, {
-      toValue: 0,
-      duration: 200,
-      useNativeDriver: true,
-    }).start(() => {
-      setShowSecretKey(false);
-      setRevealedPhrase(null);
-    });
+    setShowSecretKey(false);
+    setRecoveryData(null);
+    fadeAnim.setValue(0);
   }, [fadeAnim]);
+
+  useFocusEffect(useCallback(() => () => {
+    unlockAttempt.current += 1;
+    hideSecretKey();
+  }, [hideSecretKey]));
+  useEffect(() => {
+    unlockAttempt.current += 1;
+    hideSecretKey();
+  }, [address, hideSecretKey]);
 
   useEffect(() => {
     if (showSecretKey) {
@@ -122,12 +130,11 @@ export default function AccountInfoScreen(_props: Props) {
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
       if (state !== 'active') {
-        setShowSecretKey(false);
-        setRevealedPhrase(null);
+        hideSecretKey();
       }
     });
     return () => sub.remove();
-  }, []);
+  }, [hideSecretKey]);
 
   const copyAddress = () => {
     if (!address) {
@@ -183,25 +190,26 @@ export default function AccountInfoScreen(_props: Props) {
       hideSecretKey();
       return;
     }
+    const attempt = ++unlockAttempt.current;
     try {
       const wallet = await readLocalWallet(
         'Authenticate to show wallet recovery data',
         address || undefined
       );
       if (
+        attempt !== unlockAttempt.current ||
         getWalletSession()?.address !== address ||
         AppState.currentState !== 'active'
       )
         throw new Error('Wallet access changed. Authenticate again.');
-      setRevealedPhrase(
-        wallet.secret.kind === 'mnemonic'
-          ? `${wallet.secret.value}\n\nPath: ${wallet.secret.path}${
-              wallet.secret.passphrase
-                ? '\nBIP39 passphrase is configured; keep its separate backup.'
-                : ''
-            }`
-          : wallet.secret.value
-      );
+      setRecoveryData({
+        ...(wallet.secret.kind === 'mnemonic' ? {
+          phrase: wallet.secret.value,
+          path: wallet.secret.path,
+          hasPassphrase: !!wallet.secret.passphrase,
+        } : {}),
+        privateKey: exportLocalSecretKey(wallet.secret),
+      });
       setShowSecretKey(true);
     } catch (error) {
       Alert.alert('Wallet recovery', (error as Error).message);
@@ -325,17 +333,14 @@ export default function AccountInfoScreen(_props: Props) {
                 {showSecretKey
                   ? 'Hide recovery data'
                   : getWalletSession()?.kind === 'embedded'
-                  ? 'Show recovery phrase or key'
+                  ? 'Show recovery phrase and private key'
                   : 'Wallet Recovery Instructions'}
               </Text>
             </View>
           </PressableScale>
-          {showSecretKey && revealedPhrase ? (
+          {showSecretKey && recoveryData ? (
             <Animated.View style={[styles.phraseBox, {opacity: fadeAnim}]}>
-              <Text style={styles.warn}>
-                Never share this. Anyone with these words controls your funds.
-              </Text>
-              <Text style={styles.phrase}>{revealedPhrase}</Text>
+              <WalletRecoveryDetails data={recoveryData} />
             </Animated.View>
           ) : null}
         </Group>
@@ -349,18 +354,18 @@ function createStyles(c: AppColors) {
     content: {padding: 20, paddingBottom: 48},
     header: {alignItems: 'center', paddingVertical: 12, gap: 4},
     avatar: {width: 88, height: 88, borderRadius: 44, backgroundColor: c.surfaceElevated, alignItems: 'center', justifyContent: 'center', marginBottom: 8},
-    avatarText: {fontSize: 38, fontWeight: '500', color: c.text},
-    name: {fontSize: 24, fontWeight: '700', color: c.text},
-    sub: {fontSize: 15, color: c.textMuted},
+    avatarText: {fontSize: 33, fontWeight: '500', color: c.text},
+    name: {fontSize: 21, fontWeight: '700', color: c.text},
+    sub: {fontSize: 13, color: c.textMuted},
     claimRow: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, minHeight: 48},
-    at: {fontSize: 17, color: c.textMuted, marginRight: 4},
-    input: {flex: 1, fontSize: 17, color: c.text, paddingVertical: 12},
+    at: {fontSize: 15, color: c.textMuted, marginRight: 4},
+    input: {flex: 1, fontSize: 15, color: c.text, paddingVertical: 12},
     actionRow: {alignItems: 'center', justifyContent: 'center', minHeight: 48, paddingHorizontal: 16},
-    actionText: {fontSize: 17, color: c.accent},
+    actionText: {fontSize: 15, color: c.accent},
     addressRow: {paddingHorizontal: 16, paddingVertical: 14},
-    address: {fontSize: 15, color: c.text, fontFamily: 'monospace', lineHeight: 22},
+    address: {fontSize: 13, color: c.text, fontFamily: 'monospace', lineHeight: 22},
     phraseBox: {paddingHorizontal: 16, paddingVertical: 14, gap: 10},
     warn: {fontSize: 13, color: c.danger, lineHeight: 18},
-    phrase: {fontSize: 17, color: c.text, fontFamily: 'monospace', lineHeight: 28},
+    phrase: {fontSize: 15, color: c.text, fontFamily: 'monospace', lineHeight: 28},
   });
 }

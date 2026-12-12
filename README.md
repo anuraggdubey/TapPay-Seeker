@@ -1,116 +1,119 @@
+<img src="web/public/tappay-wordmark.svg" alt="TapPay" width="185" />
+
 # TapPay Seeker
 
-Native Android NFC and QR payments on Solana, with a device-protected Solana wallet, optional Mobile Wallet Adapter and server-side CoinGecko pricing. A recipient requests an INR amount, the payer reviews the binding USDC amount, and TapPay verifies settlement before showing a confirmed receipt.
+Native Android payments on Solana. Create or import a protected wallet, pay by NFC, QR, username or address, and review the recipient, amount and fee before approving a payment.
 
-**Status:** Solana devnet program, CoinGecko gateway, identity and encrypted recovery services are deployed. The earlier MWA emulator walkthrough passed. The subsequent user-requested embedded wallet, passkey backup and deposit-history changes have separate acceptance in [wallet flows](docs/WALLET_FLOWS.md). See [checklist.md](checklist.md) for remaining gates. No production release or completed physical-device acceptance is claimed.
+**Current Android build: 1.0.2 · Solana devnet.** Recent updates include a compact monochrome UI, multiple saved wallets, recovery for the selected passkey, personal payment QRs and improved Android camera discovery/retry. Physical camera, native passkey-provider and two-phone NFC acceptance remain pending. This is not a production release.
+
+## UI previews
+
+The supplied design references for the refreshed UI appear below at compact sizes. These are design previews, not captures of the 1.0.2 APK. Select an image to view it larger.
+
+| Welcome | Import wallet | Home | Send options |
+| :---: | :---: | :---: | :---: |
+| <a href="docs/screenshots/ui/welcome.png"><img src="docs/screenshots/ui/welcome.png" alt="Welcome and biometric entry" width="160" /></a> | <a href="docs/screenshots/ui/import-wallet.png"><img src="docs/screenshots/ui/import-wallet.png" alt="Wallet import options" width="160" /></a> | <a href="docs/screenshots/ui/home.png"><img src="docs/screenshots/ui/home.png" alt="Balance and frequent recipients" width="160" /></a> | <a href="docs/screenshots/ui/send-options.png"><img src="docs/screenshots/ui/send-options.png" alt="NFC, username, address and QR send options" width="160" /></a> |
+
+| Payment assets | Receipt | History | About |
+| :---: | :---: | :---: | :---: |
+| <a href="docs/screenshots/ui/payment-assets.png"><img src="docs/screenshots/ui/payment-assets.png" alt="Payment asset selection design" width="160" /></a> | <a href="docs/screenshots/ui/receipt.png"><img src="docs/screenshots/ui/receipt.png" alt="Transaction receipt design" width="160" /></a> | <a href="docs/screenshots/ui/history.png"><img src="docs/screenshots/ui/history.png" alt="Transaction history design" width="160" /></a> | <a href="docs/screenshots/ui/about.png"><img src="docs/screenshots/ui/about.png" alt="About TapPay design" width="160" /></a> |
+
+The Swiss T mark stays unboxed in the app and website. Brand reference:
+
+<a href="docs/screenshots/tappay-branding.png"><img src="docs/screenshots/tappay-branding.png" alt="TapPay Swiss T logo reference sheet" width="240" /></a>
+
+The previews illustrate the design direction. The devnet app currently enables SOL and Circle devnet USDC; other assets remain unavailable until configured.
+
+## Wallets and recovery
+
+- Create a 24-word Solana wallet or import an English BIP39 phrase / 64-byte Solana secret key. Compare the derived address before import. External Android wallets can connect through Mobile Wallet Adapter.
+- Biometric or device-lock authentication opens the selected protected account. Logout preserves saved wallets and account-specific encrypted history.
+- A passkey restores its matching wallet only when its encrypted backup is available. A credential visible in the system chooser does not prove that the wallet backup was uploaded. A missing backup requires the recovery phrase or private key.
+- Online backup is marked verified only after upload and decrypted readback. Device-only backup does not survive uninstall. Keep your recovery phrase and access to your synced passkey provider.
+- Each account has its own payment QR. Timed requests retain their amount, asset, network and expiry checks. Payments require review and approval.
 
 ## Run locally
 
-This Android build is devnet-only. Requires Node 24+, npm, JDK 17, Android SDK 36 / NDK 27.1.12297006, and Rust 1.94+ for the optional standalone gateway.
+Requires Node 24+, npm, JDK 17, Android SDK 36 and NDK 27.1.12297006. Rust is needed only for the optional gateway or on-chain tooling.
 
 ```sh
 npm ci
 cp .env.example .env
 npm start
+# In another terminal:
 npm run android
 ```
 
-Configure only public client values in root `.env`. Rebuild/restart Metro with `--reset-cache` after changing them. Create/import a TapPay Solana wallet on a phone with a secure screen lock, or connect an external Android MWA wallet. TapPay accepts valid English BIP39 phrases and 64-byte Solana secret keys; an Ethereum private key cannot restore an Ethereum account on Solana. Compare the derived address before import.
+Set public client values in root `.env`: `TAPPAY_SUPABASE_URL`, `TAPPAY_SUPABASE_ANON_KEY` and an HTTPS `PRICE_PROXY_URL`. Use the configured project's legacy anon JWT for hosted gateway requests. Restart Metro with `--reset-cache` after configuration changes. Provider secrets and service-role keys belong on the server; client values are embedded in the APK.
 
-`PRICE_PROXY_URL` can point to the hosted Supabase `market-gateway` function or the standalone Rust gateway. For hosted functions use the project's legacy anon JWT as `TAPPAY_SUPABASE_ANON_KEY` because the gateway verifies JWTs. The username function performs its own wallet-signature authentication. Public API configuration is embedded in the APK; provider secrets must never be added there.
+The optional Rust pricing gateway runs with `cargo run --manifest-path backend/Cargo.toml`, using `backend/.env` based on its example. For local Android testing, `adb reverse tcp:8080 tcp:8080` connects the phone to that gateway. Release pricing requires HTTPS.
+
+For the website:
 
 ```sh
-# Optional standalone price gateway: put provider keys only in backend/.env
-cd backend
-cp .env.example .env
-cargo run
+npm ci --prefix web
+npm run web:dev
+npm run web:build
 ```
 
-For local Android testing, `adb reverse tcp:8080 tcp:8080` connects phone loopback to the Rust server. Release builds permit remote HTTPS only; loopback is allowed for the encrypted MWA transport.
+## Payments and services
 
-## How CoinGecko API is used
+SOL and classic SPL payments use the TapPay Anchor program on **devnet**. Funds transfer directly between wallets; the program records a permanent payer/reference receipt and rejects expired or repeated payments. Confirmation verifies the program receipt and the successful transfer, recipient and exact credited amount. A reference alone is not settlement evidence.
 
-The gateway batches SOL and USDC prices in INR/USD, caches requests, preserves source timestamps and flags stale data. INR receive requests require a fresh USDC/INR quote and round up to the smallest USDC unit. The UI attributes CoinGecko.
+[Deployed devnet program](https://explorer.solana.com/address/8XC7SEseRBVien2uGqvW8sEGLBW6FW5n3iQdqGTLNfwD?cluster=devnet) · [Deployment evidence](onchain/deployments/live-checks.json)
 
-Deferred mainnet checkout code can estimate an input amount from current token and USDC prices, inspect balance/liquidity and metadata verification, then review the executable route. It is inactive in this devnet-only build. For that future token-to-USDC checkout, CoinGecko on-chain endpoints supply token price, metadata, mint/freeze-authority information and pool reserves. Unknown or active authorities and insufficient reserves fail acceptance. Metadata verification is reported separately from settlement verification. The gateway keeps CoinGecko and Jupiter keys server-side. Hosted deployment and key setup are in [docs/SUPABASE.md](docs/SUPABASE.md).
+CoinGecko prices are fetched server-side, cached with source timestamps and checked for freshness. INR requests convert to an explicit USDC amount for review. Supabase functions handle wallet-signed usernames and encrypted passkey backups; recovery ciphertext is bound to the exact credential, address, cluster and stable domain. Preserve `tappay-seeker.vercel.app` and its Android release signing association.
 
-## How Solana Mobile is used
+History is encrypted per account and cluster. RPC sync progressively recovers verified receipts and ordinary SOL/SPL activity; pruning, rate limits and missing token-account discovery can limit coverage. Mainnet checkout remains deferred.
 
-Mobile Wallet Adapter connects, reauthorizes, signs username ownership messages and signs/sends versioned payments. The native Android app contains Kotlin reader mode and a Java HostApduService for Type 4 NDEF. The receiver advertises a Solana Pay transfer URL; the payer reads it over NFC or scans its QR with the native camera. Wallet approval follows explicit recipient, amount, fee and rent review.
+## Repository layout
 
-SOL and classic SPL Token payments now pass through the custom **TapPay Anchor payment program**, which invokes the existing System/Token programs and records a permanent payer-scoped receipt. Funds move directly between wallets; the program has no custody or withdrawal instruction. See [program rules, deployment and tooling](docs/ANCHOR_PROGRAM.md). The app is restricted to **devnet**. Mainnet/Jupiter code is deferred and cannot be enabled in this build. Receiving assets in the app are SOL and Circle devnet USDC; program-level classic SPL tests also use an explicitly labeled fixture mint. Quote and request expiry are enforced before wallet invocation; blockhash expiry bounds the signed attempt. A reference alone is never settlement evidence: program-bound requests require the correctly owned program receipt plus the actual successful inner transfer, mint, recipient ATA, authority, amount and recipient net credit. The program enforces expiry at execution and rejects an already settled payer/reference.
+| Path | Purpose |
+| --- | --- |
+| `src/` | Native app screens, components and services |
+| `android/`, `ios/` | Native platform projects |
+| `web/` | Website and interactive product previews |
+| `onchain/` | Solana program, canonical IDL and deployment records |
+| `supabase/` | Hosted functions, migrations and database tests |
+| `backend/` | Optional standalone Rust pricing gateway |
+| `tests/unit/`, `tests/protocol/` | App, protocol and settlement tests |
+| `scripts/` | Build, verification and local cleanup tooling |
+| `docs/screenshots/` | README images and historical captures |
 
-The official Solana Mobile CLI baseline was generated and adapted into the existing native shell. See [template provenance and eligibility caveat](docs/SOLANA_MOBILE_TEMPLATE.md). Retaining the bare native shell differs from running the generated Expo application unchanged.
+Private settings, `.secrets/`, `.scratchpad/`, editor files, dependencies, APKs and generated output are ignored. Working documentation stays local and ignored. Application source, native projects, tests and template license/provenance remain versioned.
 
-## Identity, history and recovery
+```sh
+npm run clean:local           # Dry run
+npm run clean:local -- -Apply
+```
 
-Fresh Supabase migrations implement exact handle lookup, case-sensitive Solana addresses, cluster isolation, expiring Ed25519 challenges, atomic single-use proof consumption, a 60-day release cooldown, hashed rate buckets and cleanup jobs. Anonymous clients cannot enumerate or modify identity tables.
-
-Payment intents are saved before invoking the wallet. Account/cluster history is encrypted with AES-GCM and a device-protected key. Logout preserves keys and history. Unknown submissions are reconciled by reference before another attempt is permitted. Incoming intents also persist so a backgrounded receiver can discover settlement later. Verified program receipts and ordinary SOL/SPL/Token-2022 activity are recovered progressively from RPC, including token-account signatures. This is bounded transfer indexing: unavailable/pruned RPC data, unsupported instructions, and token accounts closed before discovery can limit recovery.
-
-Embedded keys use authenticated native Keychain/Android Keystore storage; login and signing require fingerprint, supported face unlock or device screen lock. Optional discoverable recovery passkeys derive an AES-GCM backup key using WebAuthn PRF. Supabase receives ciphertext only. The stable recovery domain is `tappay-seeker.vercel.app`; keep that domain and the release signing identity. Cross-device recovery requires a compatible provider and access to the same synced passkey. Keep a phrase backup. External MWA wallets retain their own recovery model. Details: [wallet flows](docs/WALLET_FLOWS.md).
+The cleanup script checks paths and key backups and deletes only recognized generated files. Keep signing identities and wallet backups in `.secrets/`.
 
 ## Verification
 
 ```sh
 npm run typecheck
-npm run test:protocol
 npm test
+npm run test:protocol
 npm run lint
 npm run check:chain
 npm run check:secrets
-npx deno test --config supabase/deno.json --deny-net --deny-env supabase/functions
-cargo test --manifest-path backend/Cargo.toml
-cargo clippy --manifest-path backend/Cargo.toml --all-targets -- -D warnings
-npm ci --prefix web
 npm run web:build
-cd android && ./gradlew :app:assembleDebug :app:testDebugUnitTest --max-workers=2
 ```
 
-`npm run test:smoke` uses only an isolated ignored devnet keypair and sends a small test payment when funded. `npx tsx scripts/identity-smoke.ts` checks the configured live identity service with that keypair. It registers and releases a unique test handle. Never use a funded mainnet account for these tests.
+The 1.0.2 scanner update passed 76 app tests, covering delayed discovery, permission denial, retry, front-only hardware, returning from Settings and stale-session errors. The existing 29 protocol tests pass. Automated tests do not establish physical-device acceptance or an independent security audit. Remaining release gates are tracked in [checklist.md](checklist.md).
 
-## New work since 1 December 2026
+## Release builds
 
-The migration replaces the earlier chain integration, local signer/recovery paths, contract tooling and event backend with Solana MWA, SOL/SPL transfers, NFC/QR request references, payment reconciliation, fresh Solana identity, server-side CoinGecko pricing and guarded mainnet swap checkout. The existing native NFC transport is retained. The landing page is documentation/marketing and is not the Android product.
+Signing requires a protected keystore and `TAPPAY_KEYSTORE_FILE`, `TAPPAY_KEYSTORE_PASSWORD`, `TAPPAY_KEY_ALIAS` and `TAPPAY_KEY_PASSWORD`. CI isolates unsigned compilation from protected signing. Release builds never fall back to the public debug key. Keep a secure, owner-controlled signing-key backup.
 
-## Release and submission
+To build unsigned output for separate signing:
 
-Release builds intentionally block screenshots and screen recordings with Android `FLAG_SECURE`; a black ADB capture does not mean the app is blank. Use a debug build for development captures.
+```sh
+cd android
+./gradlew assembleRelease -PtappayUnsignedRelease
+```
 
-Use [release signing instructions](docs/RELEASE_SIGNING.md), a protected release keystore and a real HTTPS gateway. CI separates unsigned compilation from protected signing. A debug or throwaway-signed APK is not a production release.
+Unsigned output is not installable until signed. Windows maintainers with the existing protected local identity can use `scripts/sign-android-release.ps1`; preserve that identity for updates. Release builds block screen capture with Android `FLAG_SECURE`.
 
-Outstanding submission artifacts are explicitly tracked in [checklist.md](checklist.md): a public wallet-flow video of at most 3 minutes, an installable signed APK link, public repository visibility and the human-owned submission. Existing images in `docs/screenshots/social` predate the migration and are not proof of this flow.
-
-## Current Android screenshots
-
-Captured from the restored original app design on the isolated Android emulator. The wallet and transaction examples use devnet only.
-
-| Home | Wallet-signed registration |
-| --- | --- |
-| ![Solana home](docs/screenshots/solana-home.png) | ![Registered account](docs/screenshots/solana-account.png) |
-
-| Payment review | Verified devnet receipt |
-| --- | --- |
-| ![Payment review](docs/screenshots/solana-payment-review.png) | ![Verified receipt](docs/screenshots/solana-receipt.png) |
-
-Live MWA username payment: [0.001 SOL on devnet](https://explorer.solana.com/tx/JMLFNsoeo7w2VZZiCJTLY3mubG6SQ1zM2zh44syKmWY4KzG6x9ohy1Wtp4mCF3umRBdBTgY9nLiFZcYKx7UrgD4?cluster=devnet). Live address and QR receive evidence is recorded in [checklist.md](checklist.md). `npm run test:smoke -- --spl` additionally creates an isolated six-decimal devnet fixture token; it never represents that token as USDC.
-
-Read [security boundaries and review status](docs/SECURITY_REVIEW.md) before production use. Passing tests and devnet transfers are not an independent security audit.
-
-## Deployed Anchor program
-
-[TapPay on devnet](https://explorer.solana.com/address/8XC7SEseRBVien2uGqvW8sEGLBW6FW5n3iQdqGTLNfwD?cluster=devnet) is deployed and its downloaded ELF matches the tested artifact. The canonical on-chain IDL also matches the generated interface.
-
-- [Program SOL payment](https://explorer.solana.com/tx/fvgp2aiUEA66gBXuijLzPBsKCzX1RjXBfFmp2kMVuhdzSDGDs7MrWXobTGZB1CGM7TZ4zaYchSynHcL6jCx6RGf?cluster=devnet).
-- [Program SPL fixture payment](https://explorer.solana.com/tx/3X6b7oZc3REK4psLsMr4hXPBdNpDMz4KyG2EKfFRYsAeh2XX3nLhm5SCqAQWB2UXAZKnbW6caVprop8PZJSKKgk2?cluster=devnet), explicitly not Circle USDC.
-
-Both permanent receipts and replay-rejection simulations are recorded in `onchain/deployments/live-checks.json`. Build, testing, authority and rent details are in [docs/ANCHOR_PROGRAM.md](docs/ANCHOR_PROGRAM.md). Earlier direct-transfer screenshots/signatures document the initial migration stage; packaged-program Android acceptance is tracked separately in the checklist.
-
-The corrected packaged APK has now completed two real MWA program payments,
-hosted INR request generation, restart persistence and same-account history
-recovery after a full uninstall/reinstall. Exact APK/source hashes, devnet
-signatures and test limits are in [native acceptance](docs/NATIVE_ACCEPTANCE.md).
-Physical NFC, production-wallet behavior, owner-controlled signing-key backup
-and independent security review remain open release gates. A protected local
-release identity and live domain association are now provisioned; native recovery
-acceptance for the embedded-wallet changes is tracked separately.
+The native shell adapts the official Solana Mobile template; its retained [license and reference files](docs/solana-mobile-template/) document provenance. It is not the generated Expo app running unchanged.

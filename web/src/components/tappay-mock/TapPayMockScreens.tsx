@@ -20,17 +20,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import '../../styles/tappay-mock-ui.css';
-
-function TapPayMark({ size = 14 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <circle cx="8" cy="6" r="3" fill="currentColor" />
-      <circle cx="16" cy="11" r="2" fill="currentColor" opacity="0.65" />
-      <circle cx="8" cy="18" r="3.5" fill="currentColor" />
-      <path d="M8 9 C8 11, 11 11, 16 11" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-    </svg>
-  );
-}
+import { BrandMark } from '../BrandMark';
 
 export type TapPayMockHomeProps = {
   username: string;
@@ -56,14 +46,14 @@ export function TapPayMockHome({
   return (
     <div className={`tp-mock-screen ${compact ? 'tp-mock-compact' : ''}`}>
       <div className="tp-mock-header">
-        <span className="tp-mock-brand">TapPay</span>
+        <span className="tp-mock-brand"><BrandMark size={17} />TapPay</span>
         <div className="tp-mock-avatar">{avatarLetter}</div>
       </div>
 
       <div className="tp-mock-card">
         <div className="tp-mock-card-top">
           <div className="tp-mock-card-brand">
-            <TapPayMark />
+            <BrandMark size={14} />
             <span>TapPay</span>
           </div>
           <span className="tp-mock-card-balance-pill">Tap to see balance ›</span>

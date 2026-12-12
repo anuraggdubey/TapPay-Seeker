@@ -1,4 +1,10 @@
-import React, {useState, useEffect, useRef, useMemo, useCallback} from 'react';
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useMemo,
+  useCallback,
+} from 'react';
 import {
   View,
   Text,
@@ -7,15 +13,15 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
-import {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {useFocusEffect} from '@react-navigation/native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {useWallet} from '../context/WalletContext';
-import {useTheme} from '../context/ThemeContext';
-import {RootStackParamList} from '../navigation/AppNavigator';
-import {validateAmount} from '../utils/validation';
-import {truncateAddress} from '../utils/format';
-import {formatAtomic, parseAtomic} from '../utils/amounts';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWallet } from '../context/WalletContext';
+import { useTheme } from '../context/ThemeContext';
+import { RootStackParamList } from '../navigation/AppNavigator';
+import { validateAmount } from '../utils/validation';
+import { truncateAddress } from '../utils/format';
+import { formatAtomic, parseAtomic } from '../utils/amounts';
 import {
   initNfc,
   isNfcEnabled,
@@ -28,21 +34,20 @@ import {
   sendPreparedPayment,
   type PaymentPreview,
 } from '../services/tapPayment';
-import {readyConnection} from '../services/connection';
-import {CLUSTER, USDC_MINT} from '../config/solana';
-import {getTransactionHistory, recordTransaction} from '../services/history';
-import {reverseResolveAddress} from '../services/registry';
-import {TOKENS, getTokenByMint} from '../config/tokens';
-import type {PaymentIntent} from '../types/payment';
+import { readyConnection } from '../services/connection';
+import { CLUSTER, USDC_MINT } from '../config/solana';
+import { getTransactionHistory, recordTransaction } from '../services/history';
+import { reverseResolveAddress } from '../services/registry';
+import { TOKENS, getTokenByMint } from '../config/tokens';
+import type { PaymentIntent } from '../types/payment';
 import ConfirmPaymentModal from '../components/ConfirmPaymentModal';
 import InsufficientBalanceModal from '../components/InsufficientBalanceModal';
 import NfcNotAvailableModal from '../components/NfcNotAvailableModal';
 import NfcWaitingCard from '../components/NfcWaitingCard';
-import PaymentQrScanner from '../components/PaymentQrScanner';
-import {CrossIcon} from '../components/AppIcons';
-import {triggerHaptic} from '../utils/haptics';
+import { CrossIcon } from '../components/AppIcons';
+import { triggerHaptic } from '../utils/haptics';
 import AmbientBackground from '../components/AmbientBackground';
-import type {AppColors} from '../theme';
+import type { AppColors } from '../theme';
 import PressableScale from '../components/PressableScale';
 type Props = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'SendTap'>;
@@ -55,7 +60,7 @@ const KEYS = [
 ] as const;
 const formatSol = (value: bigint) => `${formatAtomic(value, 9)} SOL`;
 const SUPPORTED_TOKENS = Object.fromEntries(
-  TOKENS.map(token => [token.symbol, token])
+  TOKENS.map(token => [token.symbol, token]),
 );
 type Recipient = {
   receiverAddress: string;
@@ -64,10 +69,10 @@ type Recipient = {
   requestedToken: string;
   intent: PaymentIntent;
 };
-export default function SendTapScreen({navigation}: Props) {
+export default function SendTapScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets(),
-    {address, balance} = useWallet(),
-    {colors, isDark} = useTheme();
+    { address, balance } = useWallet(),
+    { colors, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [amount, setAmount] = useState(''),
     [phase, setPhase] = useState<
@@ -89,8 +94,7 @@ export default function SendTapScreen({navigation}: Props) {
     [confirming, setConfirming] = useState(false),
     [scanHint, setScanHint] = useState<string | null>(null),
     [tapReadyArmed, setTapReadyArmed] = useState(false),
-    [preview, setPreview] = useState<PaymentPreview | null>(null),
-    [qrVisible, setQrVisible] = useState(false);
+    [preview, setPreview] = useState<PaymentPreview | null>(null);
   const balanceCheckData = preview
     ? {
         requiredTotal:
@@ -103,7 +107,7 @@ export default function SendTapScreen({navigation}: Props) {
   const live = useRef(false),
     scanEpoch = useRef(0);
   useEffect(() => {
-    navigation.setOptions({headerShown: false});
+    navigation.setOptions({ headerShown: false });
   }, [navigation]);
   useFocusEffect(
     useCallback(() => {
@@ -113,7 +117,7 @@ export default function SendTapScreen({navigation}: Props) {
         scanEpoch.current++;
         void cancelNfcRead();
       };
-    }, [])
+    }, []),
   );
   useEffect(() => {
     const expiry = pendingRecipient?.intent.expiresAt;
@@ -124,19 +128,18 @@ export default function SendTapScreen({navigation}: Props) {
     const timer = setInterval(update, 1000);
     return () => clearInterval(timer);
   }, [pendingRecipient]);
-  const closeQr = useCallback(() => setQrVisible(false), []);
   const acceptIntent = async (request: PaymentIntent, method: 'nfc' | 'qr') => {
-    request = {...request, paymentMethod: method};
+    request = { ...request, paymentMethod: method };
     if (
       (CLUSTER === 'mainnet-beta' && request.mint === USDC_MINT.toBase58()) ||
       (!request.amount && !amount)
     ) {
       navigation.replace('SendPayment', {
-        intent: {...request, amount: request.amount || amount},
+        intent: { ...request, amount: request.amount || amount },
       });
       return;
     }
-    const intent = {...request, amount: request.amount || amount};
+    const intent = { ...request, amount: request.amount || amount };
     setPhase('reading');
     setActiveAmount(intent.amount);
     setLoading(true);
@@ -160,8 +163,8 @@ export default function SendTapScreen({navigation}: Props) {
           if (live.current && name)
             setPendingRecipient(current =>
               current?.intent.reference === intent.reference
-                ? {...current, receiverUsername: name}
-                : current
+                ? { ...current, receiverUsername: name }
+                : current,
             );
         })
         .catch(() => {});
@@ -173,10 +176,6 @@ export default function SendTapScreen({navigation}: Props) {
     } finally {
       if (live.current) setLoading(false);
     }
-  };
-  const readQr = (intent: PaymentIntent) => {
-    setQrVisible(false);
-    void acceptIntent(intent, 'qr');
   };
   const scanNfc = async () => {
     if (loading || confirming) return;
@@ -206,7 +205,7 @@ export default function SendTapScreen({navigation}: Props) {
       }
       if (response.status !== 'SUCCESS' || !response.intent)
         throw new Error(
-          response.errorMessage || 'No valid payment request found'
+          response.errorMessage || 'No valid payment request found',
         );
       await acceptIntent(response.intent, 'nfc');
     } catch (error) {
@@ -226,16 +225,16 @@ export default function SendTapScreen({navigation}: Props) {
       'Scan Payment Request',
       'Choose how to read the recipient request.',
       [
-        {text: 'NFC', onPress: () => void scanNfc()},
+        { text: 'NFC', onPress: () => void scanNfc() },
         {
           text: 'QR Code',
           onPress: () => {
             void cancelNfcRead();
-            setQrVisible(true);
+            navigation.navigate('ScanPayment', { amount });
           },
         },
-        {text: 'Cancel', style: 'cancel'},
-      ]
+        { text: 'Cancel', style: 'cancel' },
+      ],
     );
   const handleCancel = () => {
     if (confirming) return;
@@ -275,10 +274,10 @@ export default function SendTapScreen({navigation}: Props) {
           ? getTransactionHistory(address).find(
               item =>
                 item.reference === preview.intent.reference &&
-                item.direction === 'sent'
+                item.direction === 'sent',
             )
           : undefined;
-        if (row) navigation.replace('TransactionStatus', {recordId: row.id});
+        if (row) navigation.replace('TransactionStatus', { recordId: row.id });
         else setPhase('idle');
         Alert.alert('Payment status', (error as Error).message);
       }
@@ -407,11 +406,10 @@ export default function SendTapScreen({navigation}: Props) {
     <View
       style={[
         styles.payRoot,
-        {paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12},
+        { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 },
       ]}
     >
       <AmbientBackground />
-      <PaymentQrScanner visible={qrVisible} onClose={closeQr} onRead={readQr} />
       <View style={styles.payHeader}>
         <TouchableOpacity
           style={styles.closeBtn}
@@ -536,152 +534,152 @@ export default function SendTapScreen({navigation}: Props) {
 function createStyles(colors: AppColors, isDark: boolean) {
   const rim = isDark ? 'rgba(255,255,255,0.18)' : colors.border;
   return StyleSheet.create({
-  payRoot: {
-    flex: 1,
-    backgroundColor: colors.background,
-    paddingHorizontal: 20,
-  },
-  payHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: isDark ? 'rgba(255,255,255,0.16)' : colors.surfaceSolid,
-    borderWidth: 1,
-    borderColor: rim,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeBtnSpacer: {
-    width: 36,
-  },
-  payHeaderCenter: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  payHeaderTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  payHeaderBalance: {
-    marginTop: 3,
-    fontSize: 13,
-    color: colors.textMuted,
-    fontWeight: '500',
-  },
-  amountStage: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-  },
-  bigAmount: {
-    fontSize: 64,
-    fontWeight: '700',
-    color: colors.text,
-    letterSpacing: -1.5,
-    maxWidth: '100%',
-  },
-  currencyRow: {
-    marginTop: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  currencyText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.textMuted,
-  },
-  gasHint: {
-    fontSize: 12,
-    color: colors.textSubtle,
-    fontWeight: '500',
-  },
-  tapReadyPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  tapReadyPillArmed: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accent,
-  },
-  tapReadyPillText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textMuted,
-  },
-  tapReadyPillTextArmed: {
-    color: colors.background,
-  },
-  keypad: {
-    paddingBottom: 8,
-  },
-  keypadRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  key: {
-    width: '33.33%',
-  },
-  keyInner: {
-    height: 64,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  keyText: {
-    fontSize: 30,
-    fontWeight: '400',
-    color: colors.text,
-  },
-  payButton: {
-    backgroundColor: colors.text,
-    borderRadius: 28,
-    marginTop: 8,
-    overflow: 'hidden',
-  },
-  payButtonInner: {
-    minHeight: 56,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  payButtonDisabled: {
-    opacity: 0.35,
-  },
-  payButtonText: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: colors.background,
-  },
-  cancelLink: {
-    marginTop: 20,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-  },
-  cancelLinkText: {
-    fontSize: 15,
-    fontWeight: '400',
-    color: colors.accent,
-  },
-  scanRequestBtn: {
-    alignSelf: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-  },
-  scanRequestBtnText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.accent,
-  },
+    payRoot: {
+      flex: 1,
+      backgroundColor: colors.background,
+      paddingHorizontal: 20,
+    },
+    payHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 8,
+    },
+    closeBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: isDark ? 'rgba(255,255,255,0.16)' : colors.surfaceSolid,
+      borderWidth: 1,
+      borderColor: rim,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    closeBtnSpacer: {
+      width: 36,
+    },
+    payHeaderCenter: {
+      alignItems: 'center',
+      flex: 1,
+    },
+    payHeaderTitle: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: colors.text,
+    },
+    payHeaderBalance: {
+      marginTop: 3,
+      fontSize: 13,
+      color: colors.textMuted,
+      fontWeight: '500',
+    },
+    amountStage: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 12,
+    },
+    bigAmount: {
+      fontSize: 56,
+      fontWeight: '700',
+      color: colors.text,
+      letterSpacing: -1.5,
+      maxWidth: '100%',
+    },
+    currencyRow: {
+      marginTop: 8,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    currencyText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.textMuted,
+    },
+    gasHint: {
+      fontSize: 12,
+      color: colors.textSubtle,
+      fontWeight: '500',
+    },
+    tapReadyPill: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    tapReadyPillArmed: {
+      borderColor: colors.accent,
+      backgroundColor: colors.accent,
+    },
+    tapReadyPillText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.textMuted,
+    },
+    tapReadyPillTextArmed: {
+      color: colors.background,
+    },
+    keypad: {
+      paddingBottom: 8,
+    },
+    keypadRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+    },
+    key: {
+      width: '33.33%',
+    },
+    keyInner: {
+      height: 64,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    keyText: {
+      fontSize: 26,
+      fontWeight: '400',
+      color: colors.text,
+    },
+    payButton: {
+      backgroundColor: colors.text,
+      borderRadius: 28,
+      marginTop: 8,
+      overflow: 'hidden',
+    },
+    payButtonInner: {
+      minHeight: 56,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    payButtonDisabled: {
+      opacity: 0.35,
+    },
+    payButtonText: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: colors.background,
+    },
+    cancelLink: {
+      marginTop: 20,
+      paddingVertical: 10,
+      paddingHorizontal: 16,
+    },
+    cancelLinkText: {
+      fontSize: 13,
+      fontWeight: '400',
+      color: colors.accent,
+    },
+    scanRequestBtn: {
+      alignSelf: 'center',
+      paddingVertical: 10,
+      paddingHorizontal: 16,
+    },
+    scanRequestBtnText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.accent,
+    },
   });
 }

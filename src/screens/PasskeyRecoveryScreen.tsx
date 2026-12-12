@@ -1,4 +1,4 @@
-import React, {useMemo, useState, useEffect} from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -10,13 +10,13 @@ import {
   AppState,
 } from 'react-native';
 import * as Keychain from 'react-native-keychain';
-import {useWallet} from '../context/WalletContext';
-import {useTheme} from '../context/ThemeContext';
-import {Group, Row, tileColors} from '../components/IosList';
+import { useWallet } from '../context/WalletContext';
+import { useTheme } from '../context/ThemeContext';
+import { Group, Row, tileColors } from '../components/IosList';
 import AmbientBackground from '../components/AmbientBackground';
 import PressableScale from '../components/PressableScale';
-import type {AppColors} from '../theme';
-import {getWalletSession} from '../services/wallet';
+import type { AppColors } from '../theme';
+import { getWalletSession } from '../services/wallet';
 import {
   getPasskeyStatus,
   linkPasskeyBackup,
@@ -24,11 +24,11 @@ import {
   type PasskeyStatus,
 } from '../services/passkeyRecovery';
 export default function PasskeyRecoveryScreen() {
-  const {address} = useWallet(),
-    {colors} = useTheme();
+  const { address } = useWallet(),
+    { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [busy, setBusy] = useState(false),
-    [status, setStatus] = useState<PasskeyStatus>({linked: false});
+    [status, setStatus] = useState<PasskeyStatus>({ linked: false });
   const available = getWalletSession()?.kind === 'embedded';
   const [biometry, setBiometry] = useState('Screen lock');
   useEffect(() => {
@@ -45,7 +45,7 @@ export default function PasskeyRecoveryScreen() {
   }, []);
   useEffect(() => {
     let active = true;
-    setStatus({linked: false});
+    setStatus({ linked: false });
     if (address)
       void getPasskeyStatus(address).then(value => {
         if (active) setStatus(value);
@@ -58,10 +58,19 @@ export default function PasskeyRecoveryScreen() {
     if (busy) return;
     setBusy(true);
     try {
-      setStatus(await linkPasskeyBackup());
+      const result = await linkPasskeyBackup();
+      setStatus(result);
+      if (!result.linked) {
+        Alert.alert(
+          'Online backup not verified',
+          result.syncError ||
+            'Saved on this phone. Keep your recovery phrase and retry before reinstalling.',
+        );
+        return;
+      }
       Alert.alert(
         'Recovery backup verified',
-        'Your encrypted wallet backup is linked to this passkey. Keep access to your passkey provider and your recovery phrase backup.'
+        'Your encrypted wallet backup is linked to this passkey. Keep access to your passkey provider and your recovery phrase backup.',
       );
     } catch (error) {
       Alert.alert('Recovery not linked', (error as Error).message);
@@ -74,16 +83,16 @@ export default function PasskeyRecoveryScreen() {
       'Back up with a passkey',
       'Your passkey provider will ask for fingerprint, face or screen lock. Only an encrypted wallet backup is uploaded. Keep your recovery phrase: losing both it and your recovery passkey means losing access.',
       [
-        {text: 'Cancel', style: 'cancel'},
-        {text: 'Create recovery backup', onPress: () => void link()},
-      ]
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Create recovery backup', onPress: () => void link() },
+      ],
     );
   const remove = () =>
     Alert.alert(
       'Remove this recovery backup?',
       'This removes the encrypted backup linked on this device. Your local wallet and payment history stay intact. Keep your recovery phrase.',
       [
-        {text: 'Cancel', style: 'cancel'},
+        { text: 'Cancel', style: 'cancel' },
         {
           text: 'Remove backup',
           style: 'destructive',
@@ -92,7 +101,7 @@ export default function PasskeyRecoveryScreen() {
             try {
               if (address) {
                 await removePasskeyBackup(address);
-                setStatus({linked: false});
+                setStatus({ linked: false });
               }
             } catch (error) {
               Alert.alert('Wallet connection', (error as Error).message);
@@ -101,7 +110,7 @@ export default function PasskeyRecoveryScreen() {
             }
           },
         },
-      ]
+      ],
     );
   const updated = status.updatedAt
     ? new Date(status.updatedAt).toLocaleDateString()
@@ -125,7 +134,7 @@ export default function PasskeyRecoveryScreen() {
 
         <Group title="Device authentication">
           <Row
-            icon={{bg: tileColors.green, glyph: '◉'}}
+            icon={{ bg: tileColors.green, glyph: '◉' }}
             title="Fingerprint / face unlock"
             value={biometry}
             subtitle="Enroll biometrics in your phone settings. Device screen lock remains available."
@@ -133,8 +142,8 @@ export default function PasskeyRecoveryScreen() {
               void NativeModules.DeviceAuth?.openBiometricSettings().catch(() =>
                 Alert.alert(
                   'Device authentication',
-                  'Open your phone Settings to enroll fingerprint or face unlock.'
-                )
+                  'Open your phone Settings to enroll fingerprint or face unlock.',
+                ),
               );
             }}
           />
@@ -150,6 +159,8 @@ export default function PasskeyRecoveryScreen() {
                 ? 'External wallet'
                 : status.linked
                 ? 'Backup verified'
+                : status.deviceBackup
+                ? 'On this phone only'
                 : 'Not set up'
             }
             subtitle={
@@ -157,7 +168,7 @@ export default function PasskeyRecoveryScreen() {
                 ? 'Manage recovery in your external wallet.'
                 : status.linked && updated
                 ? `Connected ${updated}`
-                : undefined
+                : status.syncError
             }
             chevron={false}
           />
@@ -177,6 +188,8 @@ export default function PasskeyRecoveryScreen() {
                   <Text style={styles.actionText}>
                     {status.linked
                       ? 'Recovery backup linked'
+                      : status.deviceBackup
+                      ? 'Retry online backup'
                       : 'Set Up Passkey Recovery'}
                   </Text>
                 )}
@@ -189,7 +202,7 @@ export default function PasskeyRecoveryScreen() {
                 accessibilityLabel="Remove this recovery backup"
               >
                 <View style={styles.action}>
-                  <Text style={[styles.actionText, {color: colors.danger}]}>
+                  <Text style={[styles.actionText, { color: colors.danger }]}>
                     Remove this recovery backup
                   </Text>
                 </View>
@@ -221,14 +234,32 @@ export default function PasskeyRecoveryScreen() {
 }
 function createStyles(c: AppColors) {
   return StyleSheet.create({
-    container: {flex: 1, backgroundColor: c.background},
-    content: {padding: 20, paddingBottom: 48},
-    header: {alignItems: 'center', paddingVertical: 12, gap: 6},
-    badge: {width: 72, height: 72, borderRadius: 18, backgroundColor: '#0A84FF', alignItems: 'center', justifyContent: 'center'},
-    badgeText: {fontSize: 34, color: '#FFFFFF'},
-    title: {fontSize: 24, fontWeight: '700', color: c.text, marginTop: 6},
-    sub: {fontSize: 15, color: c.textMuted, textAlign: 'center', lineHeight: 21, maxWidth: 320},
-    action: {alignItems: 'center', justifyContent: 'center', minHeight: 50, paddingHorizontal: 16},
-    actionText: {fontSize: 17, color: c.accent},
+    container: { flex: 1, backgroundColor: c.background },
+    content: { padding: 20, paddingBottom: 48 },
+    header: { alignItems: 'center', paddingVertical: 12, gap: 6 },
+    badge: {
+      width: 72,
+      height: 72,
+      borderRadius: 18,
+      backgroundColor: '#0A84FF',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    badgeText: { fontSize: 30, color: '#FFFFFF' },
+    title: { fontSize: 21, fontWeight: '700', color: c.text, marginTop: 6 },
+    sub: {
+      fontSize: 13,
+      color: c.textMuted,
+      textAlign: 'center',
+      lineHeight: 21,
+      maxWidth: 320,
+    },
+    action: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 50,
+      paddingHorizontal: 16,
+    },
+    actionText: { fontSize: 15, color: c.accent },
   });
 }

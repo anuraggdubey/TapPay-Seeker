@@ -38,7 +38,8 @@ export function keypairFromSecret(secret: LocalWalletSecret): Keypair {
     try {
       if (bytes.length !== 64)
         throw new Error('Use a 64-byte Solana secret key');
-      return Keypair.fromSecretKey(bytes);
+      // web3.js retains the supplied buffer; wipe only our decoding buffer.
+      return Keypair.fromSecretKey(new Uint8Array(bytes));
     } finally {
       bytes.fill(0);
     }
@@ -122,5 +123,16 @@ export function addressOfLocalSecret(secret: LocalWalletSecret): string {
     return pair.publicKey.toBase58();
   } finally {
     pair.secretKey.fill(0);
+  }
+}
+
+/** Export the current Solana account as an importable base58 64-byte key. */
+export function exportLocalSecretKey(secret: LocalWalletSecret): string {
+  const pair = keypairFromSecret(secret);
+  const bytes = pair.secretKey;
+  try {
+    return bs58.encode(bytes);
+  } finally {
+    bytes.fill(0);
   }
 }
