@@ -26,6 +26,19 @@ of multiple protected accounts, QR parsing, duplicate camera frames and denied
 camera permission. These checks do not establish that the user's two existing
 credentials have hosted backups or that native provider PRF works on their phone.
 
+### Scanner startup fix (Android 1.0.2)
+
+VisionCamera 4.7.3 initializes CameraX asynchronously but can export an empty
+device list before initialization completes. The version-checked postinstall patch
+in `scripts/patch-vision-camera.js` publishes readiness and exposes an awaited
+fresh-device query. The scanner uses that query after permission is granted,
+shows startup progress, prefers a simple rear camera, and falls back to an
+available front/external camera. Retry and return from Settings rediscover devices
+and remount failed sessions. Camera discovery has a ten-second native timeout.
+Regression tests cover late discovery, denied permission, retry, front-only devices,
+return from Settings and duplicate scan frames. Physical-camera acceptance remains
+pending when no Android device is connected.
+
 Updated 11 December 2026. This supersedes the earlier MWA-only recovery scope.
 The user explicitly requested native wallet creation/import and backed-up passkey
 recovery. Devnet-only restrictions and the original screen styling are preserved.

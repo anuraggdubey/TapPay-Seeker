@@ -4,6 +4,8 @@ import {
   View,
   Text,
   AppState,
+  NativeModules,
+  Platform,
   Linking,
   TextInput,
   StyleSheet,
@@ -11,7 +13,9 @@ import {
 } from 'react-native';
 import {
   Camera,
-  useCameraDevice,
+  useCameraDevices,
+  getCameraDevice,
+  type CameraDevice,
   useCodeScanner,
 } from 'react-native-vision-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,13 +34,26 @@ export default function PaymentQrScanner({
   onRead: (intent: PaymentIntent) => void;
   inline?: boolean;
 }) {
-  const device = useCameraDevice('back'),
+  const liveDevices = useCameraDevices(),
     { colors } = useTheme(),
     insets = useSafeAreaInsets();
   const [permission, setPermission] = useState<
       'loading' | 'granted' | 'denied'
     >('loading'),
-    [foreground, setForeground] = useState(AppState.currentState === 'active');
+    [foreground, setForeground] = useState(
+      AppState.currentState !== 'background' &&
+        AppState.currentState !== 'inactive',
+    );
+  const [devices, setDevices] = useState<CameraDevice[]>([]),
+    [discovering, setDiscovering] = useState(true),
+    [attempt, setAttempt] = useState(0);
+  const availableDevices = liveDevices.length ? liveDevices : devices;
+  const device =
+    getCameraDevice(availableDevices, 'back', {
+      physicalDevices: ['wide-angle-camera'],
+    }) ||
+    getCameraDevice(availableDevices, 'front') ||
+    availableDevices[0];
   const [hint, setHint] = useState('Point your camera at a TapPay QR code.'),
     [manual, setManual] = useState(''),
     [cameraError, setCameraError] = useState(false);
@@ -45,30 +62,48 @@ export default function PaymentQrScanner({
   callbacks.current = { onClose, onRead };
   useEffect(() => {
     let live = true;
-    if (visible) {
-      delivered.current = false;
+    if (visible && foreground) {
       setPermission('loading');
-      void Camera.requestCameraPermission()
-        .then(status => {
-          if (live) setPermission(status === 'granted' ? 'granted' : 'denied');
-        })
+      setDiscovering(true);
+      setCameraError(false);
+      setHint('Point your camera at a TapPay QR code.');
+      void (async () => {
+        const status = await Camera.requestCameraPermission();
+        if (!live) return;
+        setPermission(status === 'granted' ? 'granted' : 'denied');
+        if (status !== 'granted') return;
+        try {
+          // Camera.getAvailableCameraDevices() is a cached startup snapshot on
+          // Android v4. Await the patched native CameraX initializer instead.
+          const refreshed: CameraDevice[] =
+            Platform.OS === 'android'
+              ? await NativeModules.CameraDevices.refreshCameraDevices()
+              : Camera.getAvailableCameraDevices();
+          if (live) setDevices(refreshed);
+        } catch {
+          if (live)
+            setHint(
+              'Camera discovery did not finish. Tap Retry camera to try again.',
+            );
+        }
+      })()
         .catch(() => {
           if (live) setPermission('denied');
+        })
+        .finally(() => {
+          if (live) setDiscovering(false);
         });
     }
     return () => {
       live = false;
     };
+  }, [visible, foreground, attempt]);
+  useEffect(() => {
+    if (visible) delivered.current = false;
   }, [visible]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
       setForeground(state === 'active');
-      if (state === 'active')
-        setPermission(
-          Camera.getCameraPermissionStatus() === 'granted'
-            ? 'granted'
-            : 'denied',
-        );
     });
     return () => sub.remove();
   }, []);
@@ -138,9 +173,14 @@ export default function PaymentQrScanner({
           justifyContent: 'center',
         }}
       >
-        {visible && device && permission === 'granted' && !cameraError ? (
+        {visible &&
+        foreground &&
+        device &&
+        permission === 'granted' &&
+        !cameraError ? (
           <>
             <Camera
+              key={`${device.id}-${attempt}`}
               style={StyleSheet.absoluteFill}
               device={device}
               isActive={visible && foreground}
@@ -149,7 +189,7 @@ export default function PaymentQrScanner({
               onError={() => {
                 setCameraError(true);
                 setHint(
-                  'Camera preview could not start. You can paste a payment link below.',
+                  'Camera preview could not start. Close other camera apps and tap Retry camera.',
                 );
               }}
             />
@@ -164,14 +204,19 @@ export default function PaymentQrScanner({
               }}
             />
           </>
-        ) : permission === 'loading' ? (
-          <ActivityIndicator color="#FFF" />
+        ) : permission === 'loading' || (discovering && !device) ? (
+          <View style={{ alignItems: 'center', gap: 12 }}>
+            <ActivityIndicator color="#FFF" />
+            <Text style={{ color: '#FFF' }}>Starting camera…</Text>
+          </View>
         ) : (
           <View style={{ padding: 28, alignItems: 'center', gap: 16 }}>
             <Text style={{ color: '#FFF', textAlign: 'center', fontSize: 14 }}>
               {permission === 'denied'
                 ? 'Allow camera access to scan a payment.'
-                : 'Camera unavailable. Paste a payment link below.'}
+                : cameraError
+                ? 'The camera could not start. Check that another app is not using it, then retry.'
+                : 'No camera was found. Check your phone’s camera access setting, then retry.'}
             </Text>
             {permission === 'denied' && (
               <PressableScale
@@ -185,6 +230,17 @@ export default function PaymentQrScanner({
                 <Text style={{ color: '#0D0F11' }}>Open camera settings</Text>
               </PressableScale>
             )}
+            <PressableScale
+              accessibilityLabel="Retry camera"
+              onPress={() => setAttempt(value => value + 1)}
+              contentStyle={{
+                backgroundColor: '#FFF',
+                borderRadius: 24,
+                padding: 14,
+              }}
+            >
+              <Text style={{ color: '#0D0F11' }}>Retry camera</Text>
+            </PressableScale>
           </View>
         )}
       </View>

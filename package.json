@@ -4,7 +4,7 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "postinstall": "node scripts/patch-rn-gradle-plugin.js",
+    "postinstall": "node scripts/patch-rn-gradle-plugin.js && node scripts/patch-vision-camera.js",
     "android": "react-native run-android",
     "ios": "react-native run-ios",
     "lint": "eslint .",
