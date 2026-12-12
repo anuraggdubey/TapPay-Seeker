@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import UsernameOnboardingPrompt from '../components/UsernameOnboardingPrompt';
 import {
   View,
   Text,
@@ -8,7 +9,7 @@ import {
   useWindowDimensions,
   Alert,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWallet } from '../context/WalletContext';
@@ -54,6 +55,7 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets(),
     navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { width } = useWindowDimensions();
+  const focused = useIsFocused();
   const contactWidth = Math.min(62, (width - 72) / 5);
   const s = useMemo(() => styles(colors, contactWidth), [colors, contactWidth]);
   const [history, setHistory] = useState<TransactionRecord[]>([]),
@@ -109,6 +111,7 @@ export default function HomeScreen() {
   };
   return (
     <View style={s.root}>
+      <UsernameOnboardingPrompt address={address} username={username} active={focused} onCreate={() => navigation.navigate('AccountInfo')} />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ flexGrow: 1 }}
