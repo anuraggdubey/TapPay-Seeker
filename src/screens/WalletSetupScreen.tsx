@@ -25,6 +25,7 @@ import {
   type LocalWalletInfo,
 } from '../services/localWalletStore';
 import { unlockLocalWallet } from '../services/wallet';
+import { savedWalletUsernames } from '../services/walletProfiles';
 import { recoverWithPasskey } from '../services/passkeyRecovery';
 import { truncateAddress } from '../utils/format';
 import { WalletIcon, FingerprintIcon } from '../components/OnboardingIcons';
@@ -37,6 +38,9 @@ export default function WalletSetupScreen() {
     [importOpen, setImportOpen] = useState(false),
     [accountOpen, setAccountOpen] = useState(false),
     [accounts, setAccounts] = useState<LocalWalletInfo[]>([]),
+    [accountNames, setAccountNames] = useState<Record<string, string | null>>(
+      {},
+    ),
     [mode, setMode] = useState<'create' | 'import' | null>(null),
     [importKind, setImportKind] = useState<'phrase' | 'key'>('phrase');
   useEffect(() => {
@@ -47,6 +51,17 @@ export default function WalletSetupScreen() {
       .then(value => setHasLocal(!!value))
       .catch(() => setHasLocal(true));
   }, []);
+  useEffect(() => {
+    let live = true;
+    void savedWalletUsernames(accounts.map(account => account.address))
+      .then(names => {
+        if (live) setAccountNames(names);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [accounts, accountOpen]);
   const run = async (action: () => Promise<unknown>) => {
     if (loading) return;
     setLoading(true);
@@ -159,8 +174,20 @@ export default function WalletSetupScreen() {
           <ChoiceRow
             key={account.address}
             dark
-            title={truncateAddress(account.address, 7, 5)}
-            subtitle="Saved on this phone · Unlock with biometrics"
+            title={
+              accountNames[account.address]
+                ? `@${accountNames[account.address]}`
+                : truncateAddress(account.address, 7, 5)
+            }
+            subtitle={
+              accountNames[account.address]
+                ? `${truncateAddress(
+                    account.address,
+                    7,
+                    5,
+                  )} · Saved on this phone`
+                : 'Saved on this phone · Unlock with biometrics'
+            }
             icon={<WalletIcon size={22} color="#FFF" />}
             onPress={() => {
               setAccountOpen(false);

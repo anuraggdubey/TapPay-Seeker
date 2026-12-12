@@ -23,6 +23,7 @@ import {useTheme} from '../context/ThemeContext';
 import {RootStackParamList} from '../navigation/AppNavigator';
 import {triggerHaptic} from '../utils/haptics';
 import {validateUsername} from '../utils/validation';
+import {cacheWalletUsername} from '../services/walletProfiles';
 import {
   resolveUsername,
   registerUsername,
@@ -168,6 +169,7 @@ export default function AccountInfoScreen(_props: Props) {
       }
 
       await registerUsername(trimmed);
+      if (address) await cacheWalletUsername(address, trimmed).catch(() => {});
       await refresh();
       triggerHaptic.notificationSuccess();
       setClaimInput('');
@@ -252,6 +254,7 @@ export default function AccountInfoScreen(_props: Props) {
                       onPress: async () => {
                         try {
                           await releaseUsername(username);
+                          if (address) await cacheWalletUsername(address, null).catch(() => {});
                           await refresh();
                         } catch (error) {
                           Alert.alert('Username', (error as Error).message);
