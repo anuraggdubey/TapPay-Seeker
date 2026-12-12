@@ -23,12 +23,7 @@ import '../../styles/tappay-mock-ui.css';
 
 function TapPayMark({ size = 14 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <circle cx="8" cy="6" r="3" fill="currentColor" />
-      <circle cx="16" cy="11" r="2" fill="currentColor" opacity="0.65" />
-      <circle cx="8" cy="18" r="3.5" fill="currentColor" />
-      <path d="M8 9 C8 11, 11 11, 16 11" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-    </svg>
+    <svg width={size} height={size} viewBox="0 0 100 100" fill="currentColor" aria-hidden><path d="M4 8H96L84.4 33H15.6ZM40.8 39H66V68L48.6 87H31.2L40.8 68Z" /></svg>
   );
 }
 

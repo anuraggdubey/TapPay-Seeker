@@ -81,19 +81,7 @@ export const Navbar: React.FC = () => {
               flexShrink: 0,
             }}
           >
-            <svg width="28" height="32" viewBox="0 0 512 512" fill="none" aria-hidden>
-              <circle cx="200" cy="120" r="62" fill="currentColor" />
-              <circle cx="340" cy="215" r="44" fill="currentColor" opacity="0.6" />
-              <circle cx="200" cy="400" r="72" fill="currentColor" />
-              <path
-                d="M200 182 C200 215, 240 215, 340 215"
-                stroke="currentColor"
-                strokeWidth="52"
-                strokeLinecap="round"
-                fill="none"
-              />
-              <path d="M200 328 L200 182" stroke="currentColor" strokeWidth="52" strokeLinecap="round" fill="none" />
-            </svg>
+            <svg width="28" height="30" viewBox="0 0 100 100" fill="currentColor" aria-hidden><path d="M4 8H96L84.4 33H15.6ZM40.8 39H66V68L48.6 87H31.2L40.8 68Z" /></svg>
             <span style={{ letterSpacing: '-0.02em', fontWeight: 800 }}>TapPay</span>
           </Link>
 

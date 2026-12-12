@@ -1,4 +1,4 @@
-import React, {useState, useEffect} from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Modal,
   Text,
@@ -9,7 +9,7 @@ import {
   StyleSheet,
   AppState,
 } from 'react-native';
-import {useTheme} from '../context/ThemeContext';
+import { useTheme } from '../context/ThemeContext';
 import PressableScale from './PressableScale';
 import {
   newWalletSecret,
@@ -23,17 +23,21 @@ import {
   installLocalWallet,
   restoreLocalWalletFromBackup,
 } from '../services/wallet';
-import {localWalletInfo} from '../services/localWalletStore';
-import WalletRecoveryDetails, {type WalletRecoveryData} from './WalletRecoveryDetails';
+import { localWalletInfo } from '../services/localWalletStore';
+import WalletRecoveryDetails, {
+  type WalletRecoveryData,
+} from './WalletRecoveryDetails';
 
 export default function WalletAccessSheet({
   mode,
   onClose,
+  importKind = 'phrase',
 }: {
   mode: 'create' | 'import' | null;
+  importKind?: 'phrase' | 'key';
   onClose: () => void;
 }) {
-  const {colors} = useTheme();
+  const { colors } = useTheme();
   const [input, setInput] = useState(''),
     [path, setPath] = useState(DEFAULT_DERIVATION_PATH),
     [passphrase, setPassphrase] = useState('');
@@ -41,7 +45,9 @@ export default function WalletAccessSheet({
     [preview, setPreview] = useState(''),
     [busy, setBusy] = useState(false),
     [saved, setSaved] = useState(false);
-  const [recoveryData, setRecoveryData] = useState<WalletRecoveryData | null>(null);
+  const [recoveryData, setRecoveryData] = useState<WalletRecoveryData | null>(
+    null,
+  );
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       if (state !== 'active') {
@@ -71,11 +77,27 @@ export default function WalletAccessSheet({
         mode === 'create'
           ? newWalletSecret()
           : importWalletSecret(input, path, passphrase);
+      if (
+        mode === 'import' &&
+        ((importKind === 'phrase' && secret.kind !== 'mnemonic') ||
+          (importKind === 'key' && secret.kind !== 'secretKey'))
+      )
+        throw new Error(
+          importKind === 'phrase'
+            ? 'Enter a recovery phrase for this import method.'
+            : 'Enter a Solana private key for this import method.',
+        );
       setPreview(addressOfLocalSecret(secret));
-      setRecoveryData(mode === 'create' ? {
-        ...(secret.kind === 'mnemonic' ? {phrase: secret.value, path: secret.path} : {}),
-        privateKey: exportLocalSecretKey(secret),
-      } : null);
+      setRecoveryData(
+        mode === 'create'
+          ? {
+              ...(secret.kind === 'mnemonic'
+                ? { phrase: secret.value, path: secret.path }
+                : {}),
+              privateKey: exportLocalSecretKey(secret),
+            }
+          : null,
+      );
       setDraft(secret);
       setInput('');
       setPassphrase('');
@@ -108,10 +130,12 @@ export default function WalletAccessSheet({
       accessibilityLabel={label}
       style={[
         s.button,
-        {backgroundColor: colors.text, opacity: disabled ? 0.5 : 1},
+        { backgroundColor: colors.text, opacity: disabled ? 0.5 : 1 },
       ]}
     >
-      <Text style={{color: colors.background, fontSize: 16, fontWeight: '600'}}>
+      <Text
+        style={{ color: colors.background, fontSize: 16, fontWeight: '600' }}
+      >
         {label}
       </Text>
     </PressableScale>
@@ -122,13 +146,17 @@ export default function WalletAccessSheet({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           s.content,
-          {backgroundColor: colors.background},
+          { backgroundColor: colors.background },
         ]}
       >
-        <Text style={[s.title, {color: colors.text}]}>
-          {mode === 'create' ? 'Create TapPay Wallet' : 'Import Solana Wallet'}
+        <Text style={[s.title, { color: colors.text }]}>
+          {mode === 'create'
+            ? 'Create TapPay Wallet'
+            : importKind === 'phrase'
+            ? 'Import Secret Passphrase'
+            : 'Import Private Key'}
         </Text>
-        <Text style={{color: colors.textMuted}}>
+        <Text style={{ color: colors.textMuted }}>
           Your wallet stays encrypted on this phone. Fingerprint, face unlock or
           your phone screen lock protects login and signing.
         </Text>
@@ -136,8 +164,10 @@ export default function WalletAccessSheet({
           <>
             {mode === 'import' && (
               <>
-                <Text style={{color: colors.text}}>
-                  Recovery phrase or Solana secret key
+                <Text style={{ color: colors.text }}>
+                  {importKind === 'phrase'
+                    ? '12 or 24-word recovery phrase'
+                    : 'Solana private key'}
                 </Text>
                 <TextInput
                   accessibilityLabel="Recovery phrase or Solana secret key"
@@ -152,15 +182,17 @@ export default function WalletAccessSheet({
                   importantForAutofill="no"
                   style={[
                     s.input,
-                    {color: colors.text, borderColor: colors.border},
+                    { color: colors.text, borderColor: colors.border },
                   ]}
                 />
-                <Text style={{color: colors.textMuted}}>
+                <Text style={{ color: colors.textMuted }}>
                   Use a valid English recovery phrase, base58 Solana secret key,
                   or 64-byte JSON keypair. An Ethereum private key does not
                   restore an Ethereum account on Solana.
                 </Text>
-                <Text style={{color: colors.text}}>Solana derivation path</Text>
+                <Text style={{ color: colors.text }}>
+                  Solana derivation path
+                </Text>
                 <TextInput
                   accessibilityLabel="Solana derivation path"
                   value={path}
@@ -169,10 +201,10 @@ export default function WalletAccessSheet({
                   autoCorrect={false}
                   style={[
                     s.input,
-                    {color: colors.text, borderColor: colors.border},
+                    { color: colors.text, borderColor: colors.border },
                   ]}
                 />
-                <Text style={{color: colors.textMuted}}>
+                <Text style={{ color: colors.textMuted }}>
                   Phantom account 1: m/44'/501'/0'/0'. Change the account index
                   or path if your wallet used another Solana account.
                 </Text>
@@ -187,7 +219,7 @@ export default function WalletAccessSheet({
                   autoCorrect={false}
                   style={[
                     s.input,
-                    {color: colors.text, borderColor: colors.border},
+                    { color: colors.text, borderColor: colors.border },
                   ]}
                 />
               </>
@@ -196,14 +228,14 @@ export default function WalletAccessSheet({
               mode === 'create'
                 ? 'Generate recovery phrase'
                 : 'Preview wallet address',
-              prepare
+              prepare,
             )}
           </>
         ) : (
           <>
             {mode === 'create' && (
               <>
-                <Text style={{color: colors.text}}>
+                <Text style={{ color: colors.text }}>
                   Write down all 24 words in order. Anyone with them controls
                   this wallet. Keep a phrase backup even after linking a
                   recovery passkey.
@@ -211,27 +243,27 @@ export default function WalletAccessSheet({
                 {recoveryData && <WalletRecoveryDetails data={recoveryData} />}
                 {button(
                   saved ? 'Phrase saved ✓' : 'I have saved my recovery phrase',
-                  () => setSaved(!saved)
+                  () => setSaved(!saved),
                 )}
               </>
             )}
-            <Text style={{color: colors.text}}>
+            <Text style={{ color: colors.text }}>
               Confirm this is your intended Solana address
             </Text>
             <Text
               selectable
-              style={{color: colors.text, fontFamily: 'monospace'}}
+              style={{ color: colors.text, fontFamily: 'monospace' }}
             >
               {preview}
             </Text>
-            <Text style={{color: colors.textMuted}}>
+            <Text style={{ color: colors.textMuted }}>
               An imported phrase can produce multiple accounts. Compare the
               address with your other wallet before continuing.
             </Text>
             {button(
               'Protect and open this wallet',
               () => void finish(),
-              mode === 'create' && !saved
+              mode === 'create' && !saved,
             )}
             {mode === 'import' &&
               button('Choose another account or path', () => {
@@ -254,8 +286,8 @@ const s = StyleSheet.create({
     paddingBottom: 48,
     gap: 18,
   },
-  title: {fontSize: 24, lineHeight: 30, fontWeight: '700'},
-  input: {borderWidth: 1, borderRadius: 14, padding: 14, fontSize: 15},
+  title: { fontSize: 24, lineHeight: 30, fontWeight: '700' },
+  input: { borderWidth: 1, borderRadius: 14, padding: 14, fontSize: 15 },
   secret: {
     borderWidth: 1,
     borderRadius: 14,
@@ -263,5 +295,5 @@ const s = StyleSheet.create({
     fontSize: 19,
     lineHeight: 30,
   },
-  button: {padding: 17, borderRadius: 24, alignItems: 'center'},
+  button: { padding: 17, borderRadius: 24, alignItems: 'center' },
 });

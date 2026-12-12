@@ -44,5 +44,6 @@ export interface PaymentRecord {
   inputMint?: string | null;
   fiatAmount?: string;
   feeLamports?: string;
+  note?: string;
   error?: string;
 }
