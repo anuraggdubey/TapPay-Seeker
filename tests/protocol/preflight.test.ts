@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Keypair, SystemProgram, type Connection } from '@solana/web3.js';
-import { compilePayment } from '../src/services/solanaTransactions';
-import { validateRouteInstructions } from '../src/services/swapPayment';
+import { compilePayment } from '../../src/services/solanaTransactions';
+import { validateRouteInstructions } from '../../src/services/swapPayment';
 const owner = Keypair.generate().publicKey,
   destination = Keypair.generate().publicKey;
 const instructions = [

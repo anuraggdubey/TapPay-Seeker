@@ -1,14 +1,14 @@
-jest.mock('../src/config/solana', () => ({CLUSTER: 'devnet'}));
+jest.mock('../../src/config/solana', () => ({CLUSTER: 'devnet'}));
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   loadHistoryJson,
   saveHistoryJson,
-} from '../src/services/secureHistoryStore';
+} from '../../src/services/secureHistoryStore';
 import {
   initHistory,
   recordTransaction,
   getTransactionHistory,
-} from '../src/services/history';
+} from '../../src/services/history';
 const owner = '11111111111111111111111111111111';
 it('encrypts history and binds its authentication tag to the exact case-sensitive scope', async () => {
   const a = 'devnet:AbC',

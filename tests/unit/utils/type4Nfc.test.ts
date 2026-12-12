@@ -29,7 +29,7 @@ import {
   TYPE4_NDEF_APP_AID,
   TYPE4_SELECT_CC_FILE,
   TYPE4_SELECT_NDEF_FILE,
-} from '../../src/utils/type4Nfc';
+} from '../../../src/utils/type4Nfc';
 
 const SW_OK = [0x90, 0x00];
 

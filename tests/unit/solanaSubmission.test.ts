@@ -1,4 +1,4 @@
-jest.mock('../src/utils/apdu', () => ({
+jest.mock('../../src/utils/apdu', () => ({
   encodePaymentRequest: () => 'request',
   decodePaymentRequest: () => ({}),
 }));
@@ -6,46 +6,46 @@ jest.mock('@solana/web3.js', () => ({
   Keypair: { generate: () => ({ publicKey: { toBase58: () => 'ref' } }) },
   PublicKey: jest.fn(),
 }));
-jest.mock('../src/config/solana', () => ({
+jest.mock('../../src/config/solana', () => ({
   CLUSTER: 'devnet',
   QUOTE_TTL_MS: 30000,
   SESSION_TIMEOUT_MS: 120000,
   USDC_MINT: { toBase58: () => 'USDC' },
 }));
-jest.mock('../src/config/tokens', () => ({
+jest.mock('../../src/config/tokens', () => ({
   getTokenByMint: () => ({ symbol: 'SOL' }),
 }));
-jest.mock('../src/services/wallet', () => ({
+jest.mock('../../src/services/wallet', () => ({
   getWalletSession: jest.fn(() => ({
     address: '11111111111111111111111111111111',
   })),
   signAndSend: jest.fn(),
 }));
-jest.mock('../src/services/connection', () => ({ readyConnection: jest.fn() }));
-jest.mock('../src/services/history', () => ({
+jest.mock('../../src/services/connection', () => ({ readyConnection: jest.fn() }));
+jest.mock('../../src/services/history', () => ({
   initHistory: jest.fn(),
   recordTransaction: jest.fn(),
   getTransactionHistory: jest.fn(() => []),
 }));
-jest.mock('../src/services/solanaTransactions', () => ({
+jest.mock('../../src/services/solanaTransactions', () => ({
   buildDirectPayment: jest.fn(),
   findPayment: jest.fn(),
   verifyPayment: jest.fn(),
 }));
-jest.mock('../src/services/swapPayment', () => ({
+jest.mock('../../src/services/swapPayment', () => ({
   buildSwapPayment: jest.fn(),
 }));
 import {
   sendPreparedPayment,
   reconcileRecord,
-} from '../src/services/tapPayment';
-import { getWalletSession, signAndSend } from '../src/services/wallet';
-import { readyConnection } from '../src/services/connection';
+} from '../../src/services/tapPayment';
+import { getWalletSession, signAndSend } from '../../src/services/wallet';
+import { readyConnection } from '../../src/services/connection';
 import {
   recordTransaction,
   getTransactionHistory,
-} from '../src/services/history';
-import { findPayment, verifyPayment } from '../src/services/solanaTransactions';
+} from '../../src/services/history';
+import { findPayment, verifyPayment } from '../../src/services/solanaTransactions';
 const owner = '11111111111111111111111111111111';
 const preview = () =>
   ({

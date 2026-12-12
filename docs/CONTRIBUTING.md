@@ -116,7 +116,8 @@ Keep commits small and focused. Explain the *why* in the body when it is not obv
    git diff main...HEAD
    npm run lint
    npm test
-   npm run test:contracts   # if you touched contracts/
+   npm run test:protocol   # protocol and settlement tests
+   npm run program:test    # if you touched onchain/programs/
    ```
    The diff must contain only what the PR is about: no stray files, debug code, `console.log`, commented-out code, secrets, `.env`, keystores or build output.
 
@@ -153,7 +154,7 @@ Keep PRs small. If a change is more than about 400 lines of non-generated code, 
 
 ### Code style
 
-- TypeScript for the app and `web/`, Solidity `^0.8.24` for contracts
+- TypeScript for the app and `web/`, Rust/Anchor for the Solana program
 - No `any` in new code without a comment explaining why
 - Token and wei amounts are `bigint`. Never use `number` or `parseFloat` for them
 - Handle errors explicitly. No empty `catch {}` in payment, wallet or registry code
@@ -171,11 +172,11 @@ We use ESLint and Prettier. Run `npm run lint` before you commit. CI runs the sa
 
 Extra care is mandatory here. Tag the maintainer in the PR and describe the threat-model impact.
 
-**Smart contracts (`contracts/`)**
+**Solana program (`onchain/programs/`)**
 - Never modify a deployed contract in place. A fix means a new contract plus updated config, docs and deployment notes in the PR
 - Every change needs tests for success, failure and attack cases (reentrancy, front-running, non-standard tokens)
-- Use audited OpenZeppelin primitives. Follow checks-effects-interactions. No owner powers that can move user funds
-- Update the app's ABIs in the same PR if the ABI changes
+- Validate Solana accounts, ownership, token mint, instruction inputs and replay protection. No authority may move user funds.
+- Update the canonical IDL and the app integration in the same PR if instructions or accounts change
 - Never put a private key, mnemonic or RPC secret in a script or test
 
 **Wallet, NFC and payments (`src/services/wallet.ts`, `tapPayment.ts`, `nfcReader.ts`, `hce.ts`, `registry.ts`, `tokens/`, `multiTokenLedger.ts`)**

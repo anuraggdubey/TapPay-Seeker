@@ -17,12 +17,13 @@
     "web:build": "npm --prefix web run build",
     "typecheck": "tsc --noEmit",
     "test:smoke": "tsx scripts/devnet-smoke.ts",
-    "test:protocol": "tsx --test tests/*.test.ts",
+    "test:protocol": "tsx --test tests/protocol/*.test.ts",
     "check:chain": "node scripts/check-chain-removal.js",
     "program:build": "cd onchain && anchor build --tools-version v1.53 --arch v3 -- --jobs 2",
     "program:test": "cargo test --manifest-path onchain/Cargo.toml --locked -j 2",
     "program:verify": "tsx scripts/verify-anchor.ts",
-    "program:deploy:devnet": "tsx scripts/deploy-anchor.ts"
+    "program:deploy:devnet": "tsx scripts/deploy-anchor.ts",
+    "clean:local": "pwsh -NoProfile -File scripts/clean-local.ps1"
   },
   "dependencies": {
     "@noble/ciphers": "^2.4.0",

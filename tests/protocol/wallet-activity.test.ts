@@ -8,7 +8,7 @@ import {
   type ParsedTransactionWithMeta,
 } from '@solana/web3.js';
 import {TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID} from '@solana/spl-token';
-import {activityFromTransaction} from '../src/services/walletActivityParser';
+import {activityFromTransaction} from '../../src/services/walletActivityParser';
 const pub = (n: number) =>
   Keypair.fromSeed(new Uint8Array(32).fill(n)).publicKey;
 const owner = pub(1).toBase58(),

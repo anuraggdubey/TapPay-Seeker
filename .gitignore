@@ -121,6 +121,7 @@ backend/data/
 # APK / Bundle build outputs
 *.apk
 *.aab
+*.apk.idsig
 web/public/*.apk
 
 # Keystore / signing (NEVER commit real keystores)
@@ -141,8 +142,7 @@ $RECYCLE.BIN/
 .bundle/
 
 # Editor / IDE settings
-.vscode/*
-!.vscode/settings.json
+.vscode/
 
 # Caches & temp
 .eslintcache
@@ -192,3 +192,7 @@ backend/target/
 
 onchain/target/
 onchain/.anchor/
+
+# Deprecated empty Solidity scaffold (not part of the Solana app)
+/contracts/
+/test/

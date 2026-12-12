@@ -6,10 +6,10 @@ import {
   formatAtomic,
   fiatToAtomic,
   estimateSwapInput,
-} from '../src/utils/amounts';
-import { encodePaymentRequest, decodePaymentRequest } from '../src/utils/apdu';
-import { validateAddress } from '../src/utils/validation';
-import type { PaymentIntent } from '../src/types/payment';
+} from '../../src/utils/amounts';
+import { encodePaymentRequest, decodePaymentRequest } from '../../src/utils/apdu';
+import { validateAddress } from '../../src/utils/validation';
+import type { PaymentIntent } from '../../src/types/payment';
 const intent: PaymentIntent = {
   version: 1,
   cluster: 'devnet',
@@ -51,7 +51,7 @@ test('money never uses floating point and rounds merchant conversion upward', ()
   assert.equal(fiatToAtomic('100', '83', 6), 1204820n);
 });
 
-import { GENESIS_HASHES, USDC_MINTS } from '../src/config/solana';
+import { GENESIS_HASHES, USDC_MINTS } from '../../src/config/solana';
 test('cluster guards compare complete 32-byte genesis hashes, not truncated network identifiers', () => {
   for (const hash of Object.values(GENESIS_HASHES))
     assert.equal(new PublicKey(hash).toBytes().length, 32);

@@ -17,10 +17,10 @@ import {
   PAYMENT_RECEIPT_SIZE,
   paymentReceiptAddress,
   decodeProgramReceipt,
-} from '../src/services/paymentProgram';
-import { verifyPayment } from '../src/services/solanaTransactions';
-import { encodePaymentRequest, decodePaymentRequest } from '../src/utils/apdu';
-import type { PaymentIntent } from '../src/types/payment';
+} from '../../src/services/paymentProgram';
+import { verifyPayment } from '../../src/services/solanaTransactions';
+import { encodePaymentRequest, decodePaymentRequest } from '../../src/utils/apdu';
+import type { PaymentIntent } from '../../src/types/payment';
 const payer = Keypair.generate().publicKey,
   recipient = Keypair.generate().publicKey,
   reference = Keypair.generate().publicKey;

@@ -1,4 +1,4 @@
-jest.mock('../src/context/ThemeContext', () => ({
+jest.mock('../../src/context/ThemeContext', () => ({
   useTheme: () => ({
     colors: {
       text: '#fff',
@@ -13,8 +13,8 @@ import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { AppState } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
-import WalletRecoveryDetails from '../src/components/WalletRecoveryDetails';
-import PressableScale from '../src/components/PressableScale';
+import WalletRecoveryDetails from '../../src/components/WalletRecoveryDetails';
+import PressableScale from '../../src/components/PressableScale';
 
 jest.setTimeout(30000);
 

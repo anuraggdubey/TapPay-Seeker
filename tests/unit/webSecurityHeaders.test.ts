@@ -6,7 +6,7 @@
 import fs from 'fs';
 import path from 'path';
 
-const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'web', 'vercel.json'), 'utf8'));
+const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'vercel.json'), 'utf8'));
 const all: Array<{key: string; value: string}> = config.headers.find(
   (h: {source: string}) => h.source === '/(.*)',
 ).headers;
@@ -72,7 +72,7 @@ describe('web security headers', () => {
   });
 
   it('the page has no inline scripts that the CSP would block', () => {
-    const html = fs.readFileSync(path.join(__dirname, '..', 'web', 'index.html'), 'utf8');
+    const html = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'index.html'), 'utf8');
     const scripts = html.match(/<script\b[^>]*>/g) ?? [];
     expect(scripts.length).toBeGreaterThan(0);
     for (const tag of scripts) {

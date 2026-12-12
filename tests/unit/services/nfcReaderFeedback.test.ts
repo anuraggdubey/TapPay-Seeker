@@ -3,8 +3,8 @@ const mockStopReaderMode = jest.fn(async () => true);
 let capturedOnText: ((text: string) => void) | null = null;
 let capturedOnError: ((event: {code: string; message: string}) => void) | null = null;
 
-jest.mock('../../src/services/tapNfcNative', () => {
-  const actual = jest.requireActual('../../src/services/tapNfcNative');
+jest.mock('../../../src/services/tapNfcNative', () => {
+  const actual = jest.requireActual('../../../src/services/tapNfcNative');
   return {
     ...actual,
     isNativeTapReaderAvailable: jest.fn(() => true),
@@ -21,9 +21,9 @@ jest.mock('../../src/services/tapNfcNative', () => {
   };
 });
 
-import {readReceiverAddress, stopContinuousHceScan, cancelNfcRead} from '../../src/services/nfcReader';
+import {readReceiverAddress, stopContinuousHceScan, cancelNfcRead} from '../../../src/services/nfcReader';
 
-jest.mock('../../src/utils/apdu', () => ({decodePaymentRequest: (value: string) => value.startsWith('solana:') ? {recipient: '11111111111111111111111111111111', amount: '1', mint: null, expiresAt: Date.now()+120000} : null}));
+jest.mock('../../../src/utils/apdu', () => ({decodePaymentRequest: (value: string) => value.startsWith('solana:') ? {recipient: '11111111111111111111111111111111', amount: '1', mint: null, expiresAt: Date.now()+120000} : null}));
 const VALID_RECEIVER = '11111111111111111111111111111111';
 
 describe('NFC reader error feedback (#121)', () => {

@@ -1,28 +1,28 @@
-jest.mock('../src/config/solana', () => ({CLUSTER: 'devnet'}));
+jest.mock('../../src/config/solana', () => ({CLUSTER: 'devnet'}));
 jest.mock('rpc-websockets', () => ({
   CommonClient: class {},
   WebSocket: class {},
 }));
-jest.mock('../src/services/connection', () => ({readyConnection: jest.fn()}));
-jest.mock('../src/services/history', () => ({
+jest.mock('../../src/services/connection', () => ({readyConnection: jest.fn()}));
+jest.mock('../../src/services/history', () => ({
   recordTransaction: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock('../src/services/secureHistoryStore', () => ({
+jest.mock('../../src/services/secureHistoryStore', () => ({
   loadHistoryJson: jest.fn(),
   saveHistoryJson: jest.fn(),
 }));
-jest.mock('../src/services/walletActivityParser', () => ({
+jest.mock('../../src/services/walletActivityParser', () => ({
   activityFromTransaction: jest.fn(() => []),
 }));
 import {Keypair} from '@solana/web3.js';
-import {syncWalletActivity} from '../src/services/walletActivity';
-import {readyConnection} from '../src/services/connection';
+import {syncWalletActivity} from '../../src/services/walletActivity';
+import {readyConnection} from '../../src/services/connection';
 import {
   loadHistoryJson,
   saveHistoryJson,
-} from '../src/services/secureHistoryStore';
-import {activityFromTransaction} from '../src/services/walletActivityParser';
-import {recordTransaction} from '../src/services/history';
+} from '../../src/services/secureHistoryStore';
+import {activityFromTransaction} from '../../src/services/walletActivityParser';
+import {recordTransaction} from '../../src/services/history';
 const page = (prefix: string, count: number) =>
   Array.from({length: count}, (_, i) => ({
     signature: `${prefix}${i}`,

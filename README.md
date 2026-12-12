@@ -28,6 +28,24 @@ cargo run
 
 For local Android testing, `adb reverse tcp:8080 tcp:8080` connects phone loopback to the Rust server. Release builds permit remote HTTPS only; loopback is allowed for the encrypted MWA transport.
 
+## Repository layout
+
+- `src/`: native app screens, components, wallet and payment services.
+- `android/`, `ios/`: native platform projects required to build the app.
+- `web/`: marketing website.
+- `onchain/`: Solana program source, canonical IDL and deployment records.
+- `backend/`: optional standalone Rust market gateway.
+- `supabase/`: hosted service functions, migrations and database tests.
+- `tests/unit/`: Jest component and service tests (`npm test`).
+- `tests/protocol/`: Node protocol and settlement tests (`npm run test:protocol`).
+- `scripts/`, `docs/`: development tooling and project documentation.
+
+Local `.env`, `.secrets/`, `.scratchpad/`, `.vscode/`, dependencies, APKs and build
+outputs are ignored. Keep private signing identities and wallet backups in
+`.secrets/`; do not delete that folder as part of cache cleanup. Source folders and
+tests stay versioned. [Local disk cleanup](docs/REPOSITORY_CLEANUP.md) explains the
+rebuildable folders and the Windows cleanup command.
+
 ## How CoinGecko API is used
 
 The gateway batches SOL and USDC prices in INR/USD, caches requests, preserves source timestamps and flags stale data. INR receive requests require a fresh USDC/INR quote and round up to the smallest USDC unit. The UI attributes CoinGecko.
@@ -81,9 +99,11 @@ Use [release signing instructions](docs/RELEASE_SIGNING.md), a protected release
 
 Outstanding submission artifacts are explicitly tracked in [checklist.md](checklist.md): a public wallet-flow video of at most 3 minutes, an installable signed APK link, public repository visibility and the human-owned submission. Existing images in `docs/screenshots/social` predate the migration and are not proof of this flow.
 
-## Current Android screenshots
+## Previous Android acceptance screenshots
 
-Captured from the restored original app design on the isolated Android emulator. The wallet and transaction examples use devnet only.
+These captures document the earlier app design and its devnet payment acceptance;
+they do not show the refreshed wallet UI. The wallet and transaction examples use
+devnet only. Updated native visual acceptance remains to be completed.
 
 | Home | Wallet-signed registration |
 | --- | --- |

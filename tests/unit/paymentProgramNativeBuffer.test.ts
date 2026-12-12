@@ -25,8 +25,8 @@ import {
   decodeProgramReceipt,
   verifyProgramReceipt,
   paymentReceiptAddress,
-} from '../src/services/paymentProgram';
-import type { PaymentIntent } from '../src/types/payment';
+} from '../../src/services/paymentProgram';
+import type { PaymentIntent } from '../../src/types/payment';
 
 const payer = Keypair.generate().publicKey;
 const intent: PaymentIntent = {

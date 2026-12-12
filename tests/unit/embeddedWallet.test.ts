@@ -11,7 +11,7 @@ jest.mock('react-native', () => ({
     DeviceAuth: { isDeviceSecure: jest.fn().mockResolvedValue(true) },
   },
 }));
-jest.mock('../src/services/connection', () => ({ readyConnection: jest.fn() }));
+jest.mock('../../src/services/connection', () => ({ readyConnection: jest.fn() }));
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Keychain from 'react-native-keychain';
 import {
@@ -25,7 +25,7 @@ import nacl from 'tweetnacl';
 import {
   importWalletSecret,
   addressOfLocalSecret,
-} from '../src/services/localWalletKeys';
+} from '../../src/services/localWalletKeys';
 import {
   installLocalWallet,
   unlockLocalWallet,
@@ -35,13 +35,13 @@ import {
   getWalletSession,
   signMessage,
   signAndSend,
-} from '../src/services/wallet';
-import { readyConnection } from '../src/services/connection';
+} from '../../src/services/wallet';
+import { readyConnection } from '../../src/services/connection';
 import {
   recordTransaction,
   getTransactionHistory,
-} from '../src/services/history';
-import type { PaymentRecord } from '../src/types/payment';
+} from '../../src/services/history';
+import type { PaymentRecord } from '../../src/types/payment';
 const phrase =
   'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 const secret = importWalletSecret(phrase),

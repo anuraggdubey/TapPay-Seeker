@@ -14,8 +14,8 @@ import {
 import {
   referenceInstruction,
   verifyPayment,
-} from '../src/services/solanaTransactions';
-import type { PaymentIntent } from '../src/types/payment';
+} from '../../src/services/solanaTransactions';
+import type { PaymentIntent } from '../../src/types/payment';
 const payer = Keypair.generate().publicKey,
   recipient = Keypair.generate().publicKey,
   ref = Keypair.generate().publicKey,

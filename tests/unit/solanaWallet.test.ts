@@ -1,10 +1,10 @@
 jest.mock('@solana-mobile/mobile-wallet-adapter-protocol-web3js', () => ({
   transact: jest.fn(),
 }));
-jest.mock('../src/services/localWalletStore', () => ({
+jest.mock('../../src/services/localWalletStore', () => ({
   localWalletInfo: jest.fn().mockResolvedValue(null),
 }));
-jest.mock('../src/services/connection', () => ({readyConnection: jest.fn()}));
+jest.mock('../../src/services/connection', () => ({readyConnection: jest.fn()}));
 jest.mock('@solana/web3.js', () => ({
   PublicKey: class {
     bytes: Uint8Array;
@@ -22,7 +22,7 @@ jest.mock('@solana/web3.js', () => ({
     }
   },
 }));
-jest.mock('../src/config/solana', () => ({
+jest.mock('../../src/config/solana', () => ({
   CLUSTER: 'devnet',
   APP_IDENTITY: {name: 'TapPay'},
 }));
@@ -44,7 +44,7 @@ import {
   getWalletSession,
   signMessage,
   withAuthorizedWallet,
-} from '../src/services/wallet';
+} from '../../src/services/wallet';
 
 const pair = nacl.sign.keyPair.fromSeed(new Uint8Array(32).fill(7));
 const owner = bs58.encode(pair.publicKey);

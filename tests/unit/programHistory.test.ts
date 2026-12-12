@@ -13,35 +13,35 @@ jest.mock('@solana/spl-token', () => ({
   getMint: jest.fn(),
   TOKEN_PROGRAM_ID: {},
 }));
-jest.mock('../src/config/solana', () => ({
+jest.mock('../../src/config/solana', () => ({
   CLUSTER: 'devnet',
   USDC_MINT: { toBase58: () => 'USDC' },
 }));
-jest.mock('../src/config/tokens', () => ({
+jest.mock('../../src/config/tokens', () => ({
   getTokenByMint: () => ({ symbol: 'SOL' }),
 }));
-jest.mock('../src/services/connection', () => ({ readyConnection: jest.fn() }));
-jest.mock('../src/services/history', () => ({
+jest.mock('../../src/services/connection', () => ({ readyConnection: jest.fn() }));
+jest.mock('../../src/services/history', () => ({
   getTransactionHistory: jest.fn(),
   recordTransaction: jest.fn(),
 }));
-jest.mock('../src/services/solanaTransactions', () => ({
+jest.mock('../../src/services/solanaTransactions', () => ({
   verifyPayment: jest.fn(),
 }));
-jest.mock('../src/services/paymentProgram', () => ({
+jest.mock('../../src/services/paymentProgram', () => ({
   PAYMENT_PROGRAM_ID: { toBase58: () => 'program' },
   PAYMENT_RECEIPT_SIZE: 163,
   decodeProgramReceipt: jest.fn(),
   paymentReceiptAddress: () => ({ equals: () => true }),
 }));
-import { recoverProgramHistory } from '../src/services/onchainHistory';
-import { readyConnection } from '../src/services/connection';
+import { recoverProgramHistory } from '../../src/services/onchainHistory';
+import { readyConnection } from '../../src/services/connection';
 import {
   recordTransaction,
   getTransactionHistory,
-} from '../src/services/history';
-import { verifyPayment } from '../src/services/solanaTransactions';
-import { decodeProgramReceipt } from '../src/services/paymentProgram';
+} from '../../src/services/history';
+import { verifyPayment } from '../../src/services/solanaTransactions';
+import { decodeProgramReceipt } from '../../src/services/paymentProgram';
 const rpc = {
   getProgramAccounts: jest.fn(),
   getSignaturesForAddress: jest.fn(),

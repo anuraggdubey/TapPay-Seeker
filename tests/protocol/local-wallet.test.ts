@@ -8,11 +8,11 @@ import {
   importWalletSecret,
   newWalletSecret,
   exportLocalSecretKey,
-} from '../src/services/localWalletKeys';
+} from '../../src/services/localWalletKeys';
 import {
   encryptRecovery,
   decryptRecovery,
-} from '../src/services/passkeyRecovery/crypto';
+} from '../../src/services/passkeyRecovery/crypto';
 const phrase =
   'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 

@@ -2,15 +2,15 @@ jest.mock('@react-native-clipboard/clipboard', () => ({
   __esModule: true,
   default: { setString: jest.fn() },
 }));
-jest.mock('../src/components/BrandLogo', () => () => null);
-jest.mock('../src/context/WalletContext', () => ({
+jest.mock('../../src/components/BrandLogo', () => () => null);
+jest.mock('../../src/context/WalletContext', () => ({
   useWallet: () => ({
     address: 'recipient-wallet',
     username: 'receiver',
     refresh: jest.fn().mockResolvedValue(undefined),
   }),
 }));
-jest.mock('../src/context/ThemeContext', () => ({
+jest.mock('../../src/context/ThemeContext', () => ({
   useTheme: () => ({
     colors: {
       text: '#000',
@@ -22,21 +22,21 @@ jest.mock('../src/context/ThemeContext', () => ({
     },
   }),
 }));
-jest.mock('../src/services/history', () => ({
+jest.mock('../../src/services/history', () => ({
   getTransactionHistory: jest.fn(),
   initHistory: jest.fn().mockResolvedValue(undefined),
   subscribeHistory: jest.fn(() => () => {}),
 }));
-jest.mock('../src/services/txReconcile', () => ({
+jest.mock('../../src/services/txReconcile', () => ({
   reconcilePendingTransactions: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock('../src/config/solana', () => ({
+jest.mock('../../src/config/solana', () => ({
   CLUSTER: 'devnet',
   getExplorerTxUrl: (signature: string) =>
     `https://explorer.solana.com/tx/${signature}?cluster=devnet`,
 }));
-jest.mock('../src/components/AmbientBackground', () => () => null);
-jest.mock('../src/components/SuccessBurst', () => {
+jest.mock('../../src/components/AmbientBackground', () => () => null);
+jest.mock('../../src/components/SuccessBurst', () => {
   const React = require('react');
   return ({ onStart }: { onStart?: () => void }) => {
     const started = React.useRef(false);
@@ -49,25 +49,25 @@ jest.mock('../src/components/SuccessBurst', () => {
     return null;
   };
 });
-jest.mock('../src/components/AppIcons', () => ({
+jest.mock('../../src/components/AppIcons', () => ({
   ExternalLinkIcon: () => null,
   ContactlessWave: () => null,
 }));
-jest.mock('../src/utils/sounds', () => ({
+jest.mock('../../src/utils/sounds', () => ({
   playSound: jest.fn(),
   announcePayment: jest.fn(),
 }));
-jest.mock('../src/utils/haptics', () => ({
+jest.mock('../../src/utils/haptics', () => ({
   triggerHaptic: { notificationSuccess: jest.fn() },
 }));
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { Text, Share, Alert } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
-import PressableScale from '../src/components/PressableScale';
-import Receipt from '../src/screens/TransactionStatusScreen';
-import { getTransactionHistory } from '../src/services/history';
-import { announcePayment, playSound } from '../src/utils/sounds';
+import PressableScale from '../../src/components/PressableScale';
+import Receipt from '../../src/screens/TransactionStatusScreen';
+import { getTransactionHistory } from '../../src/services/history';
+import { announcePayment, playSound } from '../../src/utils/sounds';
 jest.useRealTimers();
 jest.setTimeout(30000);
 const signature = 'transaction-hash-full-for-test';

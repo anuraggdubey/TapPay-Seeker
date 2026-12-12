@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
-const read = (file: string) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+const read = (file: string) => fs.readFileSync(path.join(__dirname, '..', '..', file), 'utf8');
 
 it('declares a meaningful NFC reader purpose and the ISO7816 application selected by the reader', () => {
   const plist = read('ios/TapPay/Info.plist');
