@@ -4,7 +4,7 @@
 
 Native Android payments on Solana. Create or import a protected wallet, pay by NFC, QR, username or address, and review the recipient, amount and fee before approving a payment.
 
-**Current Android build: 1.0.2 · Solana devnet.** Recent updates include a compact monochrome UI, multiple saved wallets, recovery for the selected passkey, personal payment QRs and improved Android camera discovery/retry. Physical camera, native passkey-provider and two-phone NFC acceptance remain pending. This is not a production release.
+**Current Android build: 1.0.3 · Solana devnet.** Recent updates include a compact monochrome UI, multiple saved wallets, recovery for the selected passkey, personal payment QRs and a native Android QR scanner. Physical camera, native passkey-provider and two-phone NFC acceptance remain pending. This is not a production release.
 
 ## UI previews
 
@@ -31,6 +31,8 @@ The previews illustrate the design direction. The devnet app currently enables S
 - A passkey restores its matching wallet only when its encrypted backup is available. A credential visible in the system chooser does not prove that the wallet backup was uploaded. A missing backup requires the recovery phrase or private key.
 - Online backup is marked verified only after upload and decrypted readback. Device-only backup does not survive uninstall. Keep your recovery phrase and access to your synced passkey provider.
 - Each account has its own payment QR. Timed requests retain their amount, asset, network and expiry checks. Payments require review and approval.
+
+The Android scanner uses a dedicated CameraX activity with a bundled ML Kit QR reader. Preview and analysis share the activity lifecycle; closing the scanner releases its camera outputs. Camera contention is reported only for actual camera-busy errors. Other startup failures retain their own diagnostic codes. iOS retains its separate camera implementation.
 
 ## Run locally
 
