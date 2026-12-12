@@ -24,6 +24,7 @@ import {
   openAdditionalLocalWallet,
 } from '../services/wallet';
 import { localWalletInfo } from '../services/localWalletStore';
+import {requestUsernameOnboarding} from '../services/walletProfiles';
 import WalletRecoveryDetails, {
   type WalletRecoveryData,
 } from './WalletRecoveryDetails';
@@ -110,6 +111,7 @@ export default function WalletAccessSheet({
     setBusy(true);
     try {
       const existing = await localWalletInfo();
+      if (mode === 'create') await requestUsernameOnboarding(preview);
       if (existing) await openAdditionalLocalWallet(draft, preview);
       else await installLocalWallet(draft, preview);
       setDraft(null);

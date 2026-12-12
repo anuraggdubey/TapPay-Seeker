@@ -27,7 +27,8 @@ The previews illustrate the design direction. The devnet app currently enables S
 ## Wallets and recovery
 
 - Create a 24-word Solana wallet or import an English BIP39 phrase / 64-byte Solana secret key. Compare the derived address before import. External Android wallets can connect through Mobile Wallet Adapter.
-- Biometric or device-lock authentication opens the selected protected account. Logout preserves saved wallets and account-specific encrypted history.
+- Biometric or device-lock authentication opens the selected protected account. Saved wallet choices show the current @username alongside the address, with an address-only fallback when no name is available. Logout preserves saved wallets and account-specific encrypted history.
+- Newly created wallets are prompted to create a username only after a successful lookup confirms they have none. Existing usernames suppress the prompt; an unavailable lookup is never interpreted as a missing username. Choose Later to dismiss the prompt and use Account Info when ready.
 - A passkey restores its matching wallet only when its encrypted backup is available. A credential visible in the system chooser does not prove that the wallet backup was uploaded. A missing backup requires the recovery phrase or private key.
 - Online backup is marked verified only after upload and decrypted readback. Device-only backup does not survive uninstall. Keep your recovery phrase and access to your synced passkey provider.
 - Each account has its own payment QR. Timed requests retain their amount, asset, network and expiry checks. Payments require review and approval.
@@ -103,7 +104,7 @@ npm run check:secrets
 npm run web:build
 ```
 
-The 1.0.2 scanner update passed 76 app tests, covering delayed discovery, permission denial, retry, front-only hardware, returning from Settings and stale-session errors. The existing 29 protocol tests pass. Automated tests do not establish physical-device acceptance or an independent security audit. Remaining release gates are tracked in [checklist.md](checklist.md).
+The 1.0.3 update passed 91 app tests and three focused native scanner tests. Coverage includes camera cancellation, late results, validated scan/paste, account-specific username labels, and avoiding prompts for named wallets or failed lookups. The existing 29 protocol tests pass. Automated tests do not establish physical-device acceptance or an independent security audit. Remaining release gates are tracked in [checklist.md](checklist.md).
 
 ## Release builds
 
