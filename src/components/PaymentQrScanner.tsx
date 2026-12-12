@@ -58,11 +58,14 @@ export default function PaymentQrScanner({
     [manual, setManual] = useState(''),
     [cameraError, setCameraError] = useState(false);
   const delivered = useRef(false),
+    sessionGeneration = useRef(0),
     callbacks = useRef({ onClose, onRead });
+  const cameraGeneration = sessionGeneration.current;
   callbacks.current = { onClose, onRead };
   useEffect(() => {
     let live = true;
     if (visible && foreground) {
+      sessionGeneration.current += 1;
       setPermission('loading');
       setDiscovering(true);
       setCameraError(false);
@@ -96,6 +99,7 @@ export default function PaymentQrScanner({
     }
     return () => {
       live = false;
+      sessionGeneration.current += 1;
     };
   }, [visible, foreground, attempt]);
   useEffect(() => {
@@ -177,6 +181,7 @@ export default function PaymentQrScanner({
         foreground &&
         device &&
         permission === 'granted' &&
+        !discovering &&
         !cameraError ? (
           <>
             <Camera
@@ -187,6 +192,7 @@ export default function PaymentQrScanner({
               codeScanner={scanner}
               androidPreviewViewType="texture-view"
               onError={() => {
+                if (cameraGeneration !== sessionGeneration.current) return;
                 setCameraError(true);
                 setHint(
                   'Camera preview could not start. Close other camera apps and tap Retry camera.',
@@ -204,7 +210,7 @@ export default function PaymentQrScanner({
               }}
             />
           </>
-        ) : permission === 'loading' || (discovering && !device) ? (
+        ) : permission === 'loading' || discovering ? (
           <View style={{ alignItems: 'center', gap: 12 }}>
             <ActivityIndicator color="#FFF" />
             <Text style={{ color: '#FFF' }}>Starting camera…</Text>

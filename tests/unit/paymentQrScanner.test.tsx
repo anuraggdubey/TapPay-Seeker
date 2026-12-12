@@ -157,6 +157,7 @@ it('rediscovers and remounts the camera after returning from Android settings', 
       <Scanner inline visible onRead={jest.fn()} onClose={jest.fn()} />,
     );
   });
+  const oldSessionError = tree.root.findByType(Camera).props.onError;
   await act(async () => {
     change('background');
   });
@@ -165,6 +166,10 @@ it('rediscovers and remounts the camera after returning from Android settings', 
     change('active');
   });
   expect(refreshCameraDevices).toHaveBeenCalledTimes(2);
+  expect(tree.root.findByType(Camera).props.isActive).toBe(true);
+  await act(async () => {
+    oldSessionError({ code: 'session/camera-has-been-disconnected' });
+  });
   expect(tree.root.findByType(Camera).props.isActive).toBe(true);
   await act(async () => tree.unmount());
 });
