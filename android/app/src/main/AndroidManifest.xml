@@ -45,6 +45,12 @@
       </activity>
 
       <!-- react-native-hce CardService -->
+      <activity
+        android:name=".qr.PaymentQrScannerActivity"
+        android:exported="false"
+        android:theme="@style/AppTheme" />
+
+      <!-- react-native-hce CardService -->
       <service
         android:name="com.reactnativehce.services.CardService"
         android:exported="true"
