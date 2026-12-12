@@ -46,7 +46,7 @@ export default function AboutScreen({
         <BrandLogo size={54} showWordmark color={colors.text} />
         <Text
           style={{
-            fontSize: 14,
+            fontSize: 12,
             color: colors.textMuted,
             backgroundColor: colors.surfaceSolidElevated,
             borderRadius: 20,
@@ -57,7 +57,7 @@ export default function AboutScreen({
           Version {VERSION}
         </Text>
         <Text
-          style={{ fontSize: 16, color: colors.textMuted, textAlign: 'center' }}
+          style={{ fontSize: 14, color: colors.textMuted, textAlign: 'center' }}
         >
           Fast, contactless payments on Solana.
         </Text>

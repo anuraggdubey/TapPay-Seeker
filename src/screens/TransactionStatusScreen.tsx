@@ -372,7 +372,7 @@ export default function TransactionStatusScreen({ navigation, route }: Props) {
           accessibilityLabel="Close receipt"
           contentStyle={styles.receiptRound}
         >
-          <Text style={{ fontSize: 25, color: colors.text }}>×</Text>
+          <Text style={{ fontSize: 22, color: colors.text }}>×</Text>
         </PressableScale>
         <BrandLogo size={27} color={colors.text} showWordmark />
         <PressableScale
@@ -395,7 +395,7 @@ export default function TransactionStatusScreen({ navigation, route }: Props) {
             adjustsFontSizeToFit
           >
             {amount}
-            <Text style={{ fontSize: 22, color: colors.textMuted }}>
+            <Text style={{ fontSize: 19, color: colors.textMuted }}>
               {' '}
               {displaySymbol}
             </Text>
@@ -627,13 +627,13 @@ function createStyles(colors: AppColors) {
     },
     receiptHero: { alignItems: 'center', paddingVertical: 16 },
     receiptAmount: {
-      fontSize: 56,
+      fontSize: 49,
       fontWeight: '700',
       letterSpacing: -2,
       maxWidth: '100%',
     },
     receiptSuccess: {
-      fontSize: 17,
+      fontSize: 15,
       fontWeight: '600',
       color: colors.success,
       marginTop: 14,
@@ -659,16 +659,16 @@ function createStyles(colors: AppColors) {
       gap: 8,
       paddingVertical: 11,
     },
-    receiptLabel: { fontSize: 14, color: colors.textMuted },
+    receiptLabel: { fontSize: 12, color: colors.textMuted },
     receiptValue: {
-      fontSize: 14,
+      fontSize: 12,
       fontWeight: '600',
       color: colors.text,
       textAlign: 'right',
     },
     receiptSecondary: { fontSize: 12, color: colors.textMuted, marginTop: 3 },
     receiptInfoTitle: {
-      fontSize: 17,
+      fontSize: 15,
       fontWeight: '700',
       color: colors.text,
       marginTop: 16,
@@ -685,13 +685,13 @@ function createStyles(colors: AppColors) {
     },
     hero: { alignItems: 'center', marginTop: 4, marginBottom: 8 },
     stateTitle: {
-      fontSize: 17,
+      fontSize: 15,
       fontWeight: '600',
       color: colors.textMuted,
       marginTop: -30,
     },
     stateHint: {
-      fontSize: 14,
+      fontSize: 12,
       color: colors.textMuted,
       textAlign: 'center',
       lineHeight: 20,
@@ -705,21 +705,21 @@ function createStyles(colors: AppColors) {
       borderWidth: 1,
       borderColor: colors.border,
     },
-    amountChipText: { fontSize: 16, fontWeight: '700', color: colors.text },
+    amountChipText: { fontSize: 14, fontWeight: '700', color: colors.text },
     bigAmount: {
-      fontSize: 44,
+      fontSize: 39,
       fontWeight: '700',
       letterSpacing: -1,
       marginTop: 6,
       maxWidth: '100%',
     },
     bigUnit: {
-      fontSize: 18,
+      fontSize: 16,
       fontWeight: '700',
       color: colors.textMuted,
       letterSpacing: 0,
     },
-    heroSub: { fontSize: 14, color: colors.textMuted, marginTop: 4 },
+    heroSub: { fontSize: 12, color: colors.textMuted, marginTop: 4 },
     ticket: {
       marginTop: 18,
       borderRadius: 26,
@@ -741,7 +741,7 @@ function createStyles(colors: AppColors) {
     },
     ticketKey: { fontSize: 13, color: colors.textMuted, fontWeight: '500' },
     ticketValWrap: { flex: 1, alignItems: 'flex-end' },
-    ticketVal: { fontSize: 14, color: colors.text, fontWeight: '600' },
+    ticketVal: { fontSize: 12, color: colors.text, fontWeight: '600' },
     ticketSub: { fontSize: 12, color: colors.textSubtle, marginTop: 2 },
     notch: {
       position: 'absolute',
@@ -763,7 +763,7 @@ function createStyles(colors: AppColors) {
       gap: 6,
       paddingVertical: 18,
     },
-    explorerLinkText: { fontSize: 15, fontWeight: '400', color: colors.accent },
+    explorerLinkText: { fontSize: 13, fontWeight: '400', color: colors.accent },
     actions: { paddingHorizontal: 20, paddingTop: 8 },
     actionRow: { flexDirection: 'row', gap: 12 },
     actionRowBtn: { flex: 1 },
@@ -775,7 +775,7 @@ function createStyles(colors: AppColors) {
       borderColor: colors.border,
       marginBottom: 12,
     },
-    secondaryBtnText: { fontSize: 17, fontWeight: '600', color: colors.text },
+    secondaryBtnText: { fontSize: 15, fontWeight: '600', color: colors.text },
     primaryBtn: {
       borderRadius: 26,
       overflow: 'hidden',
@@ -783,7 +783,7 @@ function createStyles(colors: AppColors) {
     },
     btnInner: { height: 52, alignItems: 'center', justifyContent: 'center' },
     primaryBtnText: {
-      fontSize: 17,
+      fontSize: 15,
       fontWeight: '600',
       color: colors.background,
     },

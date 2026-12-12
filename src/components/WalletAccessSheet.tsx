@@ -21,7 +21,7 @@ import {
 } from '../services/localWalletKeys';
 import {
   installLocalWallet,
-  restoreLocalWalletFromBackup,
+  openAdditionalLocalWallet,
 } from '../services/wallet';
 import { localWalletInfo } from '../services/localWalletStore';
 import WalletRecoveryDetails, {
@@ -110,7 +110,7 @@ export default function WalletAccessSheet({
     setBusy(true);
     try {
       const existing = await localWalletInfo();
-      if (existing) await restoreLocalWalletFromBackup(draft, preview);
+      if (existing) await openAdditionalLocalWallet(draft, preview);
       else await installLocalWallet(draft, preview);
       setDraft(null);
       setRecoveryData(null);
@@ -134,7 +134,7 @@ export default function WalletAccessSheet({
       ]}
     >
       <Text
-        style={{ color: colors.background, fontSize: 16, fontWeight: '600' }}
+        style={{ color: colors.background, fontSize: 14, fontWeight: '600' }}
       >
         {label}
       </Text>
@@ -286,13 +286,13 @@ const s = StyleSheet.create({
     paddingBottom: 48,
     gap: 18,
   },
-  title: { fontSize: 24, lineHeight: 30, fontWeight: '700' },
-  input: { borderWidth: 1, borderRadius: 14, padding: 14, fontSize: 15 },
+  title: { fontSize: 21, lineHeight: 30, fontWeight: '700' },
+  input: { borderWidth: 1, borderRadius: 14, padding: 14, fontSize: 13 },
   secret: {
     borderWidth: 1,
     borderRadius: 14,
     padding: 20,
-    fontSize: 19,
+    fontSize: 17,
     lineHeight: 30,
   },
   button: { padding: 17, borderRadius: 24, alignItems: 'center' },

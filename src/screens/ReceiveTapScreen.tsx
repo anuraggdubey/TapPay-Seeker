@@ -361,7 +361,7 @@ function createStyles(colors: AppColors) {
   },
   restart: {
     color: colors.accent,
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '700',
     textAlign: 'center',
     padding: 16,
@@ -423,7 +423,7 @@ function createStyles(colors: AppColors) {
     paddingHorizontal: 12,
     color: colors.text,
     backgroundColor: 'rgba(255,255,255,0.08)',
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '600',
   },
   applyBtn: {
@@ -436,7 +436,7 @@ function createStyles(colors: AppColors) {
   },
   applyBtnText: {
     color: '#FFFFFF',
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '700',
   },
   });

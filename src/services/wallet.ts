@@ -210,12 +210,26 @@ export async function installLocalWallet(
   return activateLocal(info.address, generation);
 }
 
-export async function unlockLocalWallet(): Promise<WalletSession> {
+export async function unlockLocalWallet(
+  address?: string,
+): Promise<WalletSession> {
   const generation = ++epoch;
   const wallet = await readLocalWallet(
     'Unlock TapPay with fingerprint, face or screen lock',
+    address,
   );
   return activateLocal(wallet.address, generation);
+}
+
+/** Add an explicitly imported or passkey-decrypted account without deleting others. */
+export async function openAdditionalLocalWallet(
+  secret: LocalWalletSecret,
+  expectedAddress: string,
+): Promise<WalletSession> {
+  if (session) throw new Error('Log out before opening another wallet');
+  const generation = ++epoch;
+  const info = await saveLocalWallet(secret, expectedAddress, true, true);
+  return activateLocal(info.address, generation);
 }
 
 export async function restoreLocalWalletFromBackup(

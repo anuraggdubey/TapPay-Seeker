@@ -39,7 +39,7 @@ import {
   type PaymentPreview,
 } from '../services/tapPayment';
 import { getPrices, requireFreshPrices } from '../services/prices';
-import { decodePaymentRequest } from '../utils/apdu';
+import { decodePaymentQr } from '../utils/paymentQr';
 import type { PaymentIntent } from '../types/payment';
 import ConfirmPaymentModal from '../components/ConfirmPaymentModal';
 import InsufficientBalanceModal from '../components/InsufficientBalanceModal';
@@ -229,7 +229,7 @@ export default function SendPaymentScreen({ navigation }: Props) {
   const handleValidateAddress = () => {
     const input = addressInput.trim();
     if (input.startsWith('solana:')) {
-      const request = decodePaymentRequest(input);
+      const request = decodePaymentQr(input);
       if (!request) {
         Alert.alert(
           'Invalid request',
@@ -254,7 +254,8 @@ export default function SendPaymentScreen({ navigation }: Props) {
     setAmount('');
   };
   const onKeyPress = (key: string) => {
-    if (sending || requestIntent?.amount) return;
+    if (sending || (requestIntent?.amount && !requestIntent.flexibleToken))
+      return;
     triggerHaptic.selection();
     setPreview(null);
     setEstimatedFee(null);
@@ -279,7 +280,9 @@ export default function SendPaymentScreen({ navigation }: Props) {
     if (!resolvedAddress || sending) return;
     setSending(true);
     try {
-      let intent = requestIntent?.amount
+      let intent = requestIntent?.flexibleToken
+        ? null
+        : requestIntent?.amount
         ? requestIntent
         : requestIntent
         ? { ...requestIntent, amount }
@@ -408,7 +411,7 @@ export default function SendPaymentScreen({ navigation }: Props) {
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Choose payment coin"
-            disabled={!!requestIntent}
+            disabled={!!requestIntent && !requestIntent.flexibleToken}
             onPress={() => setTokenPicker(true)}
             style={{
               borderWidth: 1.5,
@@ -422,13 +425,13 @@ export default function SendPaymentScreen({ navigation }: Props) {
             }}
           >
             <Text
-              style={{ fontSize: 19, fontWeight: '600', color: colors.text }}
+              style={{ fontSize: 17, fontWeight: '600', color: colors.text }}
             >
               {selectedToken} ⌄
             </Text>
           </TouchableOpacity>
           <Text
-            style={{ fontSize: 14, color: colors.textMuted, marginTop: 14 }}
+            style={{ fontSize: 12, color: colors.textMuted, marginTop: 14 }}
           >
             Balance {tokenBalance || '—'} {selectedToken}
           </Text>
@@ -701,12 +704,12 @@ function createStyles(colors: AppColors, isDark: boolean) {
     content: { padding: 20, paddingBottom: 120 },
     header: { marginBottom: 18 },
     pageTitle: {
-      fontSize: 34,
+      fontSize: 30,
       fontWeight: '700',
       color: colors.text,
       letterSpacing: 0.4,
     },
-    pageSubtitle: { fontSize: 15, color: colors.textMuted, marginTop: 4 },
+    pageSubtitle: { fontSize: 13, color: colors.textMuted, marginTop: 4 },
     modeToggle: {
       flexDirection: 'row',
       backgroundColor: isDark
@@ -725,7 +728,7 @@ function createStyles(colors: AppColors, isDark: boolean) {
       alignItems: 'center',
     },
     modeTabActive: { backgroundColor: glassStrong },
-    modeTabText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
+    modeTabText: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
     modeTabTextActive: { color: colors.text, fontWeight: '700' },
     sectionLabel: {
       fontSize: 13,
@@ -745,13 +748,13 @@ function createStyles(colors: AppColors, isDark: boolean) {
     },
     inputPrefix: { paddingLeft: 18, paddingRight: 4, paddingVertical: 14 },
     inputPrefixText: {
-      fontSize: 17,
+      fontSize: 15,
       fontWeight: '600',
       color: colors.textMuted,
     },
     recipientInput: {
       flex: 1,
-      fontSize: 17,
+      fontSize: 15,
       paddingHorizontal: 8,
       paddingVertical: 14,
       backgroundColor: 'transparent',
@@ -765,7 +768,7 @@ function createStyles(colors: AppColors, isDark: boolean) {
       borderRadius: 18,
     },
     searchBtnText: {
-      fontSize: 14,
+      fontSize: 12,
       fontWeight: '600',
       color: colors.background,
     },
@@ -801,8 +804,8 @@ function createStyles(colors: AppColors, isDark: boolean) {
       justifyContent: 'center',
       marginBottom: 6,
     },
-    avatarText: { fontSize: 18, fontWeight: '600', color: colors.text },
-    payHeaderTitle: { fontSize: 17, fontWeight: '600', color: colors.text },
+    avatarText: { fontSize: 16, fontWeight: '600', color: colors.text },
+    payHeaderTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
     payHeaderBalance: { marginTop: 3, fontSize: 13, color: colors.textMuted },
     amountStage: {
       flex: 1,
@@ -811,7 +814,7 @@ function createStyles(colors: AppColors, isDark: boolean) {
       paddingVertical: 12,
     },
     bigAmount: {
-      fontSize: 64,
+      fontSize: 56,
       fontWeight: '700',
       color: colors.text,
       letterSpacing: -1.5,
@@ -825,7 +828,7 @@ function createStyles(colors: AppColors, isDark: boolean) {
       flexWrap: 'wrap',
       justifyContent: 'center',
     },
-    currencyText: { fontSize: 16, fontWeight: '600', color: colors.textMuted },
+    currencyText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
     gasHint: { fontSize: 12, color: colors.textSubtle },
     addrHint: {
       marginTop: 10,
@@ -842,7 +845,7 @@ function createStyles(colors: AppColors, isDark: boolean) {
       backgroundColor: glass,
     },
     tokenPillActive: { borderColor: colors.text, backgroundColor: colors.text },
-    tokenPillText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
+    tokenPillText: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
     tokenPillTextActive: { color: colors.background },
     keypad: { paddingBottom: 8 },
     keypadRow: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -852,7 +855,7 @@ function createStyles(colors: AppColors, isDark: boolean) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    keyText: { fontSize: 30, fontWeight: '400', color: colors.text },
+    keyText: { fontSize: 26, fontWeight: '400', color: colors.text },
     payButton: {
       backgroundColor: colors.text,
       borderRadius: 28,
@@ -863,7 +866,7 @@ function createStyles(colors: AppColors, isDark: boolean) {
     },
     payButtonDisabled: { opacity: 0.35 },
     payButtonText: {
-      fontSize: 17,
+      fontSize: 15,
       fontWeight: '600',
       color: colors.background,
     },

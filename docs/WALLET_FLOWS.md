@@ -1,5 +1,31 @@
 # Wallet and payment flows
 
+## 12 December 2026 update
+
+- The biometric entry point offers protected accounts saved on this installation,
+  plus the system's saved-passkey chooser. Unlocking a device account authenticates
+  and verifies the selected address. Restoring a passkey looks up its exact
+  credential ID, decrypts its encrypted backup, and verifies the derived address
+  before activating that wallet. Other protected accounts remain saved separately.
+- Reinstalling removes device wallet data. A synced passkey can restore its wallet
+  only when its encrypted online backup is available. Seeing a credential in the
+  system chooser does not establish that the encrypted wallet backup was uploaded.
+  A missing backup offers phrase/private-key import and never opens another wallet.
+- Setup retains a PRF-encrypted device copy before upload and marks online recovery
+  verified only after successful upload and decrypted readback. Failed upload is
+  explicitly shown as device-only, with retry using the same credential. Device-only
+  copies do not survive uninstall; keep the recovery phrase.
+- Each active wallet has a stable account QR. Scanning one opens amount and asset
+  entry with a fresh payment reference. Timed payment requests retain their strict
+  amount, token, expiry and network checks. Camera permission recovery and manual
+  paste are available on the dedicated scanner screen.
+
+Automated tests cover both selected passkeys after empty local storage, missing and
+mismatched backup rejection, upload retry/offline ciphertext recovery, preservation
+of multiple protected accounts, QR parsing, duplicate camera frames and denied
+camera permission. These checks do not establish that the user's two existing
+credentials have hosted backups or that native provider PRF works on their phone.
+
 Updated 11 December 2026. This supersedes the earlier MWA-only recovery scope.
 The user explicitly requested native wallet creation/import and backed-up passkey
 recovery. Devnet-only restrictions and the original screen styling are preserved.

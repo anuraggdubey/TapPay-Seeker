@@ -5,6 +5,7 @@ import {
   ScrollView,
   RefreshControl,
   StyleSheet,
+  useWindowDimensions,
   Alert,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -25,7 +26,7 @@ import { formatAtomic } from '../utils/amounts';
 import { truncateAddress } from '../utils/format';
 import { paymentMethodLabel } from '../utils/paymentPresentation';
 import { preloadSounds } from '../utils/sounds';
-import PaymentQrScanner from '../components/PaymentQrScanner';
+import DetailIcon from '../components/DetailIcon';
 import BrandLogo from '../components/BrandLogo';
 import PressableScale from '../components/PressableScale';
 import SendMethodSheet, { SendMethod } from '../components/SendMethodSheet';
@@ -52,13 +53,13 @@ export default function HomeScreen() {
     { colors } = useTheme();
   const insets = useSafeAreaInsets(),
     navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const s = useMemo(() => styles(colors), [colors]);
+  const { width } = useWindowDimensions();
+  const contactWidth = Math.min(62, (width - 72) / 5);
+  const s = useMemo(() => styles(colors, contactWidth), [colors, contactWidth]);
   const [history, setHistory] = useState<TransactionRecord[]>([]),
     [refreshing, setRefreshing] = useState(false),
     [sheet, setSheet] = useState(false),
-    [qrVisible, setQrVisible] = useState(false),
     [filter, setFilter] = useState('all');
-  const closeQr = useCallback(() => setQrVisible(false), []);
   const load = useCallback(
     () => setHistory(address ? getTransactionHistory(address) : []),
     [address],
@@ -132,8 +133,15 @@ export default function HomeScreen() {
       >
         <View style={[s.top, { paddingTop: insets.top + 16 }]}>
           <View style={s.header}>
-            <BrandLogo size={29} showWordmark color={colors.text} />
+            <BrandLogo size={26} showWordmark color={colors.text} />
             <View style={s.headerActions}>
+              <PressableScale
+                accessibilityLabel="My payment QR"
+                onPress={() => navigation.navigate('MyQr')}
+                contentStyle={s.round}
+              >
+                <DetailIcon name="qr" size={19} color={colors.text} />
+              </PressableScale>
               <PressableScale
                 accessibilityLabel="Payment history"
                 onPress={() => navigation.navigate('History')}
@@ -153,7 +161,13 @@ export default function HomeScreen() {
             </View>
           </View>
           <Text style={s.balanceLabel}>Balance</Text>
-          <Text style={s.balance} numberOfLines={1} adjustsFontSizeToFit>
+          <Text
+            style={s.balance}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.5}
+            maxFontSizeMultiplier={1.3}
+          >
             ${whole}
             <Text style={{ color: colors.textSubtle }}>.{cents}</Text>
           </Text>
@@ -197,7 +211,7 @@ export default function HomeScreen() {
               contentStyle={s.contactInner}
             >
               <View style={[s.contactAvatar, s.more]}>
-                <Text style={{ fontSize: 30, color: colors.textMuted }}>+</Text>
+                <Text style={{ fontSize: 26, color: colors.textMuted }}>+</Text>
               </View>
               <Text style={s.handle}>{contacts.length ? 'More' : 'New'}</Text>
             </PressableScale>
@@ -226,7 +240,7 @@ export default function HomeScreen() {
           </PressableScale>
           <PressableScale
             style={s.action}
-            onPress={() => navigation.navigate('ReceiveTap')}
+            onPress={() => navigation.navigate('MyQr')}
             contentStyle={s.actionInner}
           >
             <ArrowDownLeftIcon size={19} color="#FFF" />
@@ -261,7 +275,7 @@ export default function HomeScreen() {
               >
                 <Text
                   style={{
-                    fontSize: 14,
+                    fontSize: 12,
                     fontWeight: '600',
                     color:
                       filter === value ? colors.background : colors.textMuted,
@@ -323,26 +337,19 @@ export default function HomeScreen() {
           )}
         </View>
       </ScrollView>
-      {qrVisible && (
-        <PaymentQrScanner
-          visible
-          onClose={closeQr}
-          onRead={intent => navigation.navigate('SendPayment', { intent })}
-        />
-      )}
       <SendMethodSheet
         visible={sheet}
         onClose={() => setSheet(false)}
         onSelect={select}
         onScan={() => {
           setSheet(false);
-          setTimeout(() => setQrVisible(true), 300);
+          setTimeout(() => navigation.navigate('ScanPayment'), 350);
         }}
       />
     </View>
   );
 }
-function styles(c: AppColors) {
+function styles(c: AppColors, contactWidth: number) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: '#0D0F11' },
     top: {
@@ -350,17 +357,17 @@ function styles(c: AppColors) {
       borderBottomLeftRadius: 30,
       borderBottomRightRadius: 30,
       padding: 20,
-      paddingBottom: 28,
+      paddingBottom: 22,
     },
     header: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
     },
-    headerActions: { flexDirection: 'row', gap: 10 },
+    headerActions: { flexDirection: 'row', gap: 8 },
     round: {
-      width: 40,
-      height: 40,
+      width: 34,
+      height: 34,
       borderRadius: 20,
       borderWidth: 1,
       borderColor: c.border,
@@ -368,30 +375,31 @@ function styles(c: AppColors) {
       justifyContent: 'center',
     },
     avatar: { backgroundColor: c.surfaceElevated, borderWidth: 0 },
-    initial: { fontSize: 19, fontWeight: '600', color: c.text },
-    balanceLabel: { fontSize: 15, color: c.textMuted, marginTop: 24 },
+    initial: { fontSize: 17, fontWeight: '600', color: c.text },
+    balanceLabel: { fontSize: 13, color: c.textMuted, marginTop: 18 },
     balance: {
-      fontSize: 55,
+      fontSize: 42,
+      lineHeight: 52,
+      includeFontPadding: false,
       fontWeight: '700',
-      letterSpacing: -2.8,
+      letterSpacing: -1.5,
       color: c.text,
       marginTop: 2,
     },
     againTitle: {
-      fontSize: 14,
+      fontSize: 12,
       color: c.textMuted,
       fontWeight: '600',
-      marginTop: 24,
+      marginTop: 18,
       marginBottom: 16,
     },
-    contacts: { flexDirection: 'row', gap: 10 },
-    contact: { flex: 1, maxWidth: 70 },
+    contacts: { flexDirection: 'row', gap: 8 },
+    contact: { width: contactWidth, flexShrink: 0 },
     contactInner: { alignItems: 'center', gap: 9 },
     contactAvatar: {
-      width: '100%',
-      maxWidth: 51,
-      aspectRatio: 1,
-      borderRadius: 26,
+      width: Math.min(42, contactWidth - 8),
+      height: Math.min(42, contactWidth - 8),
+      borderRadius: 24,
       backgroundColor: c.surfaceElevated,
       alignItems: 'center',
       justifyContent: 'center',
@@ -404,7 +412,7 @@ function styles(c: AppColors) {
     },
     handle: { fontSize: 12, color: c.textMuted },
     contactHint: {
-      fontSize: 14,
+      fontSize: 12,
       fontWeight: '600',
       color: c.text,
       marginBottom: 5,
@@ -413,7 +421,7 @@ function styles(c: AppColors) {
       flexDirection: 'row',
       gap: 10,
       paddingHorizontal: 20,
-      paddingVertical: 22,
+      paddingVertical: 18,
     },
     action: {
       flex: 1,
@@ -428,7 +436,7 @@ function styles(c: AppColors) {
       justifyContent: 'center',
       gap: 7,
     },
-    actionText: { fontSize: 15, fontWeight: '600', color: '#FFF' },
+    actionText: { fontSize: 13, fontWeight: '600', color: '#FFF' },
     transactions: {
       flexGrow: 1,
       backgroundColor: c.background,
@@ -436,7 +444,7 @@ function styles(c: AppColors) {
       borderTopRightRadius: 30,
       padding: 20,
       paddingTop: 24,
-      minHeight: 310,
+      minHeight: 260,
     },
     sectionHeader: {
       flexDirection: 'row',
@@ -445,12 +453,12 @@ function styles(c: AppColors) {
       marginBottom: 18,
     },
     title: {
-      fontSize: 23,
+      fontSize: 20,
       fontWeight: '700',
       letterSpacing: -0.7,
       color: c.text,
     },
-    viewAll: { fontSize: 14, fontWeight: '600', color: c.text },
+    viewAll: { fontSize: 12, fontWeight: '600', color: c.text },
     filters: { flexDirection: 'row', gap: 8, marginBottom: 6 },
     pill: {
       paddingHorizontal: 17,
@@ -474,9 +482,9 @@ function styles(c: AppColors) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    txName: { fontSize: 17, fontWeight: '600', color: c.text },
+    txName: { fontSize: 15, fontWeight: '600', color: c.text },
     txSub: { fontSize: 12, color: c.textMuted, marginTop: 4 },
-    txAmount: { fontSize: 14, fontWeight: '600', maxWidth: '37%' },
+    txAmount: { fontSize: 12, fontWeight: '600', maxWidth: '37%' },
     empty: { alignItems: 'center', gap: 6, paddingVertical: 30 },
   });
 }

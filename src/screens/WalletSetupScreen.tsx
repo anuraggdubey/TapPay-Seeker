@@ -21,10 +21,12 @@ import WalletAccessSheet from '../components/WalletAccessSheet';
 import { Sheet, ChoiceRow } from '../components/ReferenceUI';
 import {
   localWalletInfo,
-  forgetLocalWallet,
+  listLocalWallets,
+  type LocalWalletInfo,
 } from '../services/localWalletStore';
 import { unlockLocalWallet } from '../services/wallet';
 import { recoverWithPasskey } from '../services/passkeyRecovery';
+import { truncateAddress } from '../utils/format';
 import { WalletIcon, FingerprintIcon } from '../components/OnboardingIcons';
 export default function WalletSetupScreen() {
   const insets = useSafeAreaInsets(),
@@ -33,9 +35,14 @@ export default function WalletSetupScreen() {
   const [hasLocal, setHasLocal] = useState(false),
     [loading, setLoading] = useState(false),
     [importOpen, setImportOpen] = useState(false),
+    [accountOpen, setAccountOpen] = useState(false),
+    [accounts, setAccounts] = useState<LocalWalletInfo[]>([]),
     [mode, setMode] = useState<'create' | 'import' | null>(null),
     [importKind, setImportKind] = useState<'phrase' | 'key'>('phrase');
   useEffect(() => {
+    void listLocalWallets()
+      .then(setAccounts)
+      .catch(() => {});
     void localWalletInfo()
       .then(value => setHasLocal(!!value))
       .catch(() => setHasLocal(true));
@@ -46,28 +53,21 @@ export default function WalletSetupScreen() {
     try {
       await action();
     } catch (e) {
-      Alert.alert('Wallet access', (e as Error).message);
+      const message = (e as Error).message;
+      if (message.startsWith('This saved passkey has no encrypted'))
+        Alert.alert('Passkey backup not found', message, [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Import wallet', onPress: () => setImportOpen(true) },
+        ]);
+      else Alert.alert('Wallet access', message);
     } finally {
       setLoading(false);
     }
   };
-  const another = () =>
-    Alert.alert(
-      'Use another wallet',
-      'Back up your recovery phrase before removing this device wallet. Your transaction history is preserved.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove device wallet',
-          style: 'destructive',
-          onPress: () =>
-            void run(async () => {
-              await forgetLocalWallet();
-              setHasLocal(false);
-            }),
-        },
-      ],
-    );
+  const biometrics = () => {
+    if (accounts.length) setAccountOpen(true);
+    else void run(recoverWithPasskey);
+  };
   return (
     <View style={s.root}>
       <StatusBar barStyle="light-content" />
@@ -94,12 +94,12 @@ export default function WalletSetupScreen() {
         ]}
       >
         <BrandLogo size={30} showWordmark color="#FFF" />
-        <View style={{ flexGrow: 1, minHeight: 150 }} />
+        <View style={{ flexGrow: 1, minHeight: 110 }} />
         <Text style={s.headline}>Tap. Pay.{'\n'}Onchain.</Text>
         <Text style={s.subtitle}>
           Crypto and local payments, with a simple tap.
         </Text>
-        <View style={{ gap: 12, marginTop: 42 }}>
+        <View style={{ gap: 12, marginTop: 28 }}>
           <PressableScale
             disabled={loading}
             onPress={() =>
@@ -114,19 +114,17 @@ export default function WalletSetupScreen() {
           </PressableScale>
           <PressableScale
             disabled={loading}
-            onPress={() => (hasLocal ? another() : setImportOpen(true))}
+            onPress={() => setImportOpen(true)}
             contentStyle={s.button}
           >
             <WalletIcon size={22} color="#FFF" />
             <Text style={s.buttonText}>
-              {hasLocal ? 'Use another wallet' : 'Import Wallet'}
+              {hasLocal ? 'Add or import wallet' : 'Import Wallet'}
             </Text>
           </PressableScale>
           <PressableScale
             disabled={loading}
-            onPress={() =>
-              void run(hasLocal ? unlockLocalWallet : recoverWithPasskey)
-            }
+            onPress={biometrics}
             contentStyle={s.button}
           >
             <FingerprintIcon size={24} color="#FFF" />
@@ -153,10 +151,52 @@ export default function WalletSetupScreen() {
       </ScrollView>
       <Sheet
         dark
+        visible={accountOpen}
+        title="Choose a wallet"
+        onClose={() => setAccountOpen(false)}
+      >
+        {accounts.map(account => (
+          <ChoiceRow
+            key={account.address}
+            dark
+            title={truncateAddress(account.address, 7, 5)}
+            subtitle="Saved on this phone · Unlock with biometrics"
+            icon={<WalletIcon size={22} color="#FFF" />}
+            onPress={() => {
+              setAccountOpen(false);
+              void run(() => unlockLocalWallet(account.address));
+            }}
+          />
+        ))}
+        <ChoiceRow
+          dark
+          title="Choose a saved passkey"
+          subtitle="Restore the wallet linked to your selected passkey"
+          icon={<FingerprintIcon size={22} color="#FFF" />}
+          onPress={() => {
+            setAccountOpen(false);
+            void run(recoverWithPasskey);
+          }}
+        />
+      </Sheet>
+      <Sheet
+        dark
         visible={importOpen}
         title="Import Wallet"
         onClose={() => setImportOpen(false)}
       >
+        {hasLocal && (
+          <ChoiceRow
+            dark
+            title="Create another wallet"
+            subtitle="Keep your existing wallets on this phone"
+            icon={<WalletIcon size={22} color="#FFF" />}
+            onPress={() => {
+              setImportOpen(false);
+              setMode('create');
+            }}
+          />
+        )}
         <ChoiceRow
           dark
           title="Import with Secret Passphrase"
@@ -210,13 +250,13 @@ const s = StyleSheet.create({
   },
   content: { flexGrow: 1, paddingHorizontal: 24 },
   headline: {
-    fontSize: 56,
-    lineHeight: 59,
+    fontSize: 49,
+    lineHeight: 54,
     fontWeight: '700',
     letterSpacing: -2.2,
     color: '#FFF',
   },
-  subtitle: { fontSize: 16, lineHeight: 23, color: '#8B9099', marginTop: 24 },
+  subtitle: { fontSize: 14, lineHeight: 23, color: '#8B9099', marginTop: 24 },
   button: {
     minHeight: 56,
     borderRadius: 32,
@@ -230,7 +270,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
   },
-  buttonText: { fontSize: 17, fontWeight: '600', color: '#FFF' },
+  buttonText: { fontSize: 15, fontWeight: '600', color: '#FFF' },
   legal: {
     fontSize: 12,
     lineHeight: 18,
@@ -238,5 +278,5 @@ const s = StyleSheet.create({
     textAlign: 'center',
     marginTop: 22,
   },
-  importGlyph: { fontSize: 25, color: '#FFF' },
+  importGlyph: { fontSize: 22, color: '#FFF' },
 });

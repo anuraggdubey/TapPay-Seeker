@@ -190,9 +190,9 @@ function createStyles(c: AppColors) {
     profileGroup: {marginTop: 12},
     profile: {flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16},
     avatar: {width: 60, height: 60, borderRadius: 30, backgroundColor: c.surfaceElevated, alignItems: 'center', justifyContent: 'center'},
-    avatarText: {fontSize: 26, fontWeight: '500', color: c.text},
-    name: {fontSize: 20, fontWeight: '600', color: c.text},
+    avatarText: {fontSize: 23, fontWeight: '500', color: c.text},
+    name: {fontSize: 18, fontWeight: '600', color: c.text},
     sub: {fontSize: 13, color: c.textMuted, marginTop: 2},
-    chevron: {fontSize: 22, color: c.textSubtle},
+    chevron: {fontSize: 19, color: c.textSubtle},
   });
 }

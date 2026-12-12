@@ -102,13 +102,13 @@ export default function TokenPicker({
               justifyContent: 'center',
             }}
           >
-            <Text style={{ fontSize: 24, color: '#FFF', fontWeight: '600' }}>
+            <Text style={{ fontSize: 21, color: '#FFF', fontWeight: '600' }}>
               {token.glyph}
             </Text>
           </View>
           <View style={{ flex: 1 }}>
             <Text
-              style={{ fontSize: 17, fontWeight: '600', color: colors.text }}
+              style={{ fontSize: 15, fontWeight: '600', color: colors.text }}
             >
               {token.symbol}
             </Text>
@@ -120,7 +120,7 @@ export default function TokenPicker({
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             {token.available ? (
-              <Text style={{ fontSize: 15, color: colors.text }}>
+              <Text style={{ fontSize: 13, color: colors.text }}>
                 {balances[token.symbol] || (loading ? '…' : 'Unavailable')}
               </Text>
             ) : (

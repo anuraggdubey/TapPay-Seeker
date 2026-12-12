@@ -94,7 +94,7 @@ export default function AppInfoScreen({
   const heading = (text: string) => (
     <Text
       style={{
-        fontSize: 21,
+        fontSize: 18,
         fontWeight: '700',
         color: colors.text,
         marginBottom: 10,
@@ -106,7 +106,7 @@ export default function AppInfoScreen({
   const paragraph = (text: string) => (
     <Text
       style={{
-        fontSize: 15,
+        fontSize: 13,
         lineHeight: 23,
         color: colors.textMuted,
         marginBottom: 24,
@@ -127,7 +127,7 @@ export default function AppInfoScreen({
       }}
     >
       <Text
-        style={{ color: colors.background, fontSize: 16, fontWeight: '600' }}
+        style={{ color: colors.background, fontSize: 14, fontWeight: '600' }}
       >
         {label}
       </Text>
@@ -192,7 +192,7 @@ export default function AppInfoScreen({
                 >
                   <Text
                     style={{
-                      fontSize: 18,
+                      fontSize: 16,
                       fontWeight: '600',
                       color: colors.text,
                     }}
@@ -201,7 +201,7 @@ export default function AppInfoScreen({
                   </Text>
                   <Text
                     style={{
-                      fontSize: 16,
+                      fontSize: 14,
                       color: colors.textMuted,
                       marginTop: 8,
                     }}

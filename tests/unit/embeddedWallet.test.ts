@@ -1,3 +1,7 @@
+import {
+  listLocalWallets,
+  localWalletInfo,
+} from '../../src/services/localWalletStore';
 jest.mock('rpc-websockets', () => ({
   CommonClient: class {},
   WebSocket: class {},
@@ -11,7 +15,9 @@ jest.mock('react-native', () => ({
     DeviceAuth: { isDeviceSecure: jest.fn().mockResolvedValue(true) },
   },
 }));
-jest.mock('../../src/services/connection', () => ({ readyConnection: jest.fn() }));
+jest.mock('../../src/services/connection', () => ({
+  readyConnection: jest.fn(),
+}));
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Keychain from 'react-native-keychain';
 import {
@@ -29,6 +35,7 @@ import {
 import {
   installLocalWallet,
   unlockLocalWallet,
+  openAdditionalLocalWallet,
   restoreAuthorization,
   restoreLocalWalletFromBackup,
   disconnectWallet,
@@ -235,4 +242,31 @@ it('does not open a session when automatic device authentication is cancelled', 
     'Authentication cancelled',
   );
   expect(getWalletSession()).toBeNull();
+});
+
+it('preserves both protected wallets and unlocks exactly the selected account', async () => {
+  await installLocalWallet(secret);
+  await disconnectWallet();
+  const other = importWalletSecret(
+      require('bs58').default.encode(Keypair.generate().secretKey),
+    ),
+    otherAddress = addressOfLocalSecret(other);
+  await openAdditionalLocalWallet(other, otherAddress);
+  await disconnectWallet();
+  expect((await listLocalWallets()).map(info => info.address).sort()).toEqual(
+    [owner, otherAddress].sort(),
+  );
+  expect(keychain.has('tappay.solana.local-wallet.v1')).toBe(true);
+  await unlockLocalWallet(owner);
+  expect(getWalletSession()?.address).toBe(owner);
+  await disconnectWallet();
+  await unlockLocalWallet(otherAddress);
+  expect(getWalletSession()?.address).toBe(otherAddress);
+  await disconnectWallet();
+  (Keychain.getGenericPassword as jest.Mock).mockRejectedValueOnce(
+    new Error('Authentication cancelled'),
+  );
+  await expect(unlockLocalWallet(owner)).rejects.toThrow('cancelled');
+  expect(getWalletSession()).toBeNull();
+  expect((await localWalletInfo())?.address).toBe(otherAddress);
 });

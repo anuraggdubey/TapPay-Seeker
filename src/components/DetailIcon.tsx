@@ -1,6 +1,7 @@
 import React from 'react';
 import Svg, { Path, Circle } from 'react-native-svg';
 const PATHS = {
+  qr: 'M3 3h6v6H3Zm12 0h6v6h-6ZM3 15h6v6H3Zm12 0h2v2h-2Zm4 0h2v6h-6v-2h4Z',
   globe: 'M3 12h18M12 3c5 5 5 13 0 18C7 16 7 8 12 3',
   sparkle: 'm12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z',
   refresh: 'M20 4v6h-6M20 10a8 8 0 1 0 0 5',

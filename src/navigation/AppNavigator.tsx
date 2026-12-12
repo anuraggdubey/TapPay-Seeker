@@ -16,6 +16,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import WalletSetupScreen from '../screens/WalletSetupScreen';
+import MyQrScreen from '../screens/MyQrScreen';
+import ScanPaymentScreen from '../screens/ScanPaymentScreen';
 import HomeScreen from '../screens/HomeScreen';
 import SendTapScreen from '../screens/SendTapScreen';
 import ReceiveTapScreen from '../screens/ReceiveTapScreen';
@@ -28,7 +30,7 @@ import PasskeyRecoveryScreen from '../screens/PasskeyRecoveryScreen';
 import AboutScreen from '../screens/AboutScreen';
 import AppInfoScreen from '../screens/AppInfoScreen';
 import NetworkScreen from '../screens/NetworkScreen';
-import { decodePaymentRequest } from '../utils/apdu';
+import { decodePaymentQr } from '../utils/paymentQr';
 import type { PaymentIntent } from '../types/payment';
 import { useWallet } from '../context/WalletContext';
 import { useTheme } from '../context/ThemeContext';
@@ -40,6 +42,8 @@ export type RootStackParamList = {
   MainTabs: undefined;
   SendTap: undefined;
   ReceiveTap: undefined;
+  MyQr: undefined;
+  ScanPayment: { amount?: string } | undefined;
   SendPayment:
     | {
         intent?: import('../types/payment').PaymentIntent;
@@ -160,7 +164,7 @@ export default function AppNavigator() {
   useEffect(() => {
     const handle = (url: string | null | undefined) => {
       if (!url?.startsWith('solana:')) return;
-      const intent = decodePaymentRequest(url);
+      const intent = decodePaymentQr(url);
       if (!intent) {
         Alert.alert(
           'Invalid payment request',
@@ -277,6 +281,16 @@ export default function AppNavigator() {
         <Stack.Screen
           name="History"
           component={TransactionHistoryScreen}
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="MyQr"
+          component={MyQrScreen}
+          options={{ title: 'Receive', headerBackTitle: 'Back' }}
+        />
+        <Stack.Screen
+          name="ScanPayment"
+          component={ScanPaymentScreen}
           options={{ headerShown: false }}
         />
       </Stack.Navigator>

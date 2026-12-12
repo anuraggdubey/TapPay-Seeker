@@ -67,7 +67,7 @@ export function Sheet({
           <Text
             accessibilityRole="header"
             style={{
-              fontSize: 24,
+              fontSize: 21,
               fontWeight: '700',
               color: dark ? '#FFF' : colors.text,
               marginHorizontal: 24,
@@ -127,7 +127,7 @@ export function ChoiceRow({
       <View style={{ flex: 1 }}>
         <Text
           style={{
-            fontSize: 17,
+            fontSize: 15,
             fontWeight: '600',
             color: dark ? '#FFF' : colors.text,
           }}
@@ -137,7 +137,7 @@ export function ChoiceRow({
         {!!subtitle && (
           <Text
             style={{
-              fontSize: 14,
+              fontSize: 12,
               color: dark ? '#9499A2' : colors.textMuted,
               marginTop: 4,
             }}
@@ -146,7 +146,7 @@ export function ChoiceRow({
           </Text>
         )}
       </View>
-      <Text style={{ fontSize: 28, color: colors.textSubtle }}>�</Text>
+      <Text style={{ fontSize: 25, color: colors.textSubtle }}>›</Text>
     </PressableScale>
   );
 }
