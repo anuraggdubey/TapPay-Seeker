@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronDown, Menu, X } from 'lucide-react';
+import { BrandMark } from './BrandMark';
 
 
 export const Navbar: React.FC = () => {
@@ -81,7 +82,7 @@ export const Navbar: React.FC = () => {
               flexShrink: 0,
             }}
           >
-            <svg width="28" height="30" viewBox="0 0 100 100" fill="currentColor" aria-hidden><path d="M4 8H96L84.4 33H15.6ZM40.8 39H66V68L48.6 87H31.2L40.8 68Z" /></svg>
+            <BrandMark />
             <span style={{ letterSpacing: '-0.02em', fontWeight: 800 }}>TapPay</span>
           </Link>
 

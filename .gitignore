@@ -196,3 +196,25 @@ onchain/.anchor/
 # Deprecated empty Solidity scaffold (not part of the Solana app)
 /contracts/
 /test/
+
+# Local working documents (README and screenshot assets remain public)
+/docs/ANCHOR_PROGRAM.md
+/docs/BUILD_PLAN.md
+/docs/CODE_OF_CONDUCT.md
+/docs/CONTRIBUTING.md
+/docs/hackathon.md
+/docs/IDEA.md
+/docs/NATIVE_ACCEPTANCE.md
+/docs/PASSKEY_RECOVERY.md
+/docs/RELEASE_SIGNING.md
+/docs/REPOSITORY_CLEANUP.md
+/docs/requirement.txt
+/docs/REQUIREMENTS.md
+/docs/RPC_AND_PRIVACY.md
+/docs/SECURITY_REVIEW.md
+/docs/SOLANA_MIGRATION_AUDIT.md
+/docs/SOLANA_MOBILE_TEMPLATE.md
+/docs/SUPABASE.md
+/docs/SUPABASE_MAINNET.md
+/docs/TapPay-Technical-Spec.md
+/docs/WALLET_FLOWS.md
