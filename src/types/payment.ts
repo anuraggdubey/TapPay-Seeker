@@ -1,6 +1,8 @@
 import type {SolanaCluster} from '../config/solana';
 
 export interface PaymentIntent {
+  /** Client-only account QR marker; never accepted from transfer URL parameters. */
+  flexibleToken?: boolean;
   paymentMethod?: 'nfc' | 'qr' | 'username' | 'address';
   version: 1;
   programId?: string;
@@ -44,5 +46,6 @@ export interface PaymentRecord {
   inputMint?: string | null;
   fiatAmount?: string;
   feeLamports?: string;
+  note?: string;
   error?: string;
 }

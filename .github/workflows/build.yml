@@ -8,7 +8,7 @@ name: Build TapPay APK
 #    the `release-signing` environment (required reviewers, secrets scoped to it), checks out no
 #    code and runs only apksigner on the unsigned APK built by this workflow run.
 #  - Passwords reach apksigner through step-level env (`--ks-pass env:...`), never $GITHUB_ENV.
-# See docs/RELEASE_SIGNING.md.
+# See README.md, Release builds.
 
 on:
   push:

@@ -56,6 +56,9 @@
 }
 
 .tp-mock-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 15px;
   font-weight: 800;
   letter-spacing: -0.02em;

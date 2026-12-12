@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
+import { BrandMark } from './BrandMark';
 
 function GitHubIcon({ size = 16 }: { size?: number }) {
   return (
@@ -22,7 +23,7 @@ function XIcon({ size = 14 }: { size?: number }) {
   );
 }
 
-const GITHUB = 'https://github.com/anuraggdubey/Tap-Pay';
+const GITHUB = 'https://github.com/anuraggdubey/TapPay-Seeker';
 const X_URL = 'https://x.com/tapxpay';
 
 const COLUMNS: { title: string; links: { label: string; to?: string; href?: string }[] }[] = [
@@ -81,13 +82,7 @@ export const Footer: React.FC = () => {
         <div className="footer-editorial-grid">
           <div className="footer-brand">
             <Link to="/" className="footer-brand-link" aria-label="TapPay home">
-              <svg width="26" height="26" viewBox="0 0 512 512" fill="none" aria-hidden>
-                <circle cx="200" cy="120" r="62" fill="currentColor" />
-                <circle cx="340" cy="215" r="44" fill="currentColor" opacity="0.6" />
-                <circle cx="200" cy="400" r="72" fill="currentColor" />
-                <path d="M200 182 C200 215, 240 215, 340 215" stroke="currentColor" strokeWidth="52" strokeLinecap="round" fill="none" />
-                <path d="M200 328 L200 182" stroke="currentColor" strokeWidth="52" strokeLinecap="round" fill="none" />
-              </svg>
+              <BrandMark />
               <span>TapPay</span>
             </Link>
             <p className="footer-brand-copy">

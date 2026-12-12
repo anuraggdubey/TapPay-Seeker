@@ -1,4 +1,6 @@
-import React, {useState, useEffect, useMemo, useRef} from 'react';
+import TokenPicker from '../components/TokenPicker';
+import { getTokenBalance } from '../services/tokens/tokenBalance';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -11,12 +13,12 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {useRoute} from '@react-navigation/native';
-import {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {useWallet} from '../context/WalletContext';
-import {useTheme} from '../context/ThemeContext';
-import {RootStackParamList} from '../navigation/AppNavigator';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRoute } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useWallet } from '../context/WalletContext';
+import { useTheme } from '../context/ThemeContext';
+import { RootStackParamList } from '../navigation/AppNavigator';
 import {
   resolveUsernameDetails,
   reverseResolveAddress,
@@ -26,27 +28,27 @@ import {
   validateUsername,
   validateAddress,
 } from '../utils/validation';
-import {truncateAddress} from '../utils/format';
-import {formatAtomic, parseAtomic, fiatToAtomic} from '../utils/amounts';
-import {TOKENS} from '../config/tokens';
-import {CLUSTER, USDC_MINT} from '../config/solana';
+import { truncateAddress } from '../utils/format';
+import { formatAtomic, parseAtomic, fiatToAtomic } from '../utils/amounts';
+import { TOKENS } from '../config/tokens';
+import { CLUSTER, USDC_MINT } from '../config/solana';
 import {
   createIntent,
   preparePayment,
   sendPreparedPayment,
   type PaymentPreview,
 } from '../services/tapPayment';
-import {getPrices, requireFreshPrices} from '../services/prices';
-import {decodePaymentRequest} from '../utils/apdu';
-import type {PaymentIntent} from '../types/payment';
+import { getPrices, requireFreshPrices } from '../services/prices';
+import { decodePaymentQr } from '../utils/paymentQr';
+import type { PaymentIntent } from '../types/payment';
 import ConfirmPaymentModal from '../components/ConfirmPaymentModal';
 import InsufficientBalanceModal from '../components/InsufficientBalanceModal';
-import {recordTransaction} from '../services/history';
+import { recordTransaction } from '../services/history';
 import SwapFundingModal from '../components/SwapFundingModal';
-import {CrossIcon} from '../components/AppIcons';
-import {triggerHaptic} from '../utils/haptics';
+import { CrossIcon } from '../components/AppIcons';
+import { triggerHaptic } from '../utils/haptics';
 import AmbientBackground from '../components/AmbientBackground';
-import type {AppColors} from '../theme';
+import type { AppColors } from '../theme';
 type Props = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'SendPayment'>;
 };
@@ -58,12 +60,12 @@ const KEYS = [
   ['.', '0', '⌫'],
 ] as const;
 const FLOATING_TAB_CLEARANCE = 100;
-export default function SendPaymentScreen({navigation}: Props) {
+export default function SendPaymentScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets(),
     route = useRoute(),
     isPayTab = route.name === 'Pay';
-  const {address, balance} = useWallet(),
-    {colors, isDark} = useTheme();
+  const { address, balance } = useWallet(),
+    { colors, isDark } = useTheme();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [mode, setMode] = useState<PayMode>('username'),
     [usernameInput, setUsernameInput] = useState(''),
@@ -76,7 +78,7 @@ export default function SendPaymentScreen({navigation}: Props) {
     () => () => {
       searchEpoch.current++;
     },
-    []
+    [],
   );
   const [amount, setAmount] = useState(''),
     [selectedToken, setSelectedToken] = useState('USDC'),
@@ -87,7 +89,7 @@ export default function SendPaymentScreen({navigation}: Props) {
     [preview, setPreview] = useState<PaymentPreview | null>(null),
     [requestIntent, setRequestIntent] = useState<PaymentIntent | null>(null);
   const [fundingIntent, setFundingIntent] = useState<PaymentIntent | null>(
-    null
+    null,
   );
   const balanceCheckData = preview
     ? {
@@ -96,14 +98,36 @@ export default function SendPaymentScreen({navigation}: Props) {
         balance,
       }
     : null;
-  const availableTokens = [...TOKENS, {symbol: 'INR'}];
+  const [tokenPicker, setTokenPicker] = useState(false),
+    [tokenBalance, setTokenBalance] = useState(''),
+    [note, setNote] = useState('');
   useEffect(() => {
-    navigation.setOptions({headerShown: isPayTab ? false : !resolvedAddress});
+    let active = true;
+    setTokenBalance('');
+    if (address)
+      void getTokenBalance(
+        address,
+        TOKENS.find(t => t.symbol === selectedToken)?.mint || null,
+      )
+        .then(value => {
+          if (active) setTokenBalance(value.display);
+        })
+        .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [address, selectedToken]);
+  useEffect(() => {
+    navigation.setOptions({ headerShown: isPayTab ? false : !resolvedAddress });
   }, [navigation, resolvedAddress, isPayTab]);
   useEffect(() => {
-    searchEpoch.current++;
+    const generation = ++searchEpoch.current;
+    setNote('');
+    setEstimatedFee(null);
+    setConfirmModalVisible(false);
     setSearching(false);
-    const requestedMode = (route.params as {mode?: PayMode} | undefined)?.mode;
+    const requestedMode = (route.params as { mode?: PayMode } | undefined)
+      ?.mode;
     if (requestedMode) {
       setMode(requestedMode);
       setResolvedAddress(null);
@@ -113,7 +137,30 @@ export default function SendPaymentScreen({navigation}: Props) {
       setEstimatedFee(null);
       setAmount('');
     }
-    const incoming = (route.params as {intent?: PaymentIntent} | undefined)
+    const savedRecipient = route.params as
+      | { recipient?: string; recipientUsername?: string }
+      | undefined;
+    if (
+      savedRecipient?.recipient &&
+      validateAddress(savedRecipient.recipient)
+    ) {
+      setResolvedAddress(savedRecipient.recipient);
+      setResolvedUsername(null);
+      setRequestIntent(null);
+      setAmount('');
+      setPreview(null);
+      if (savedRecipient.recipientUsername)
+        void reverseResolveAddress(savedRecipient.recipient)
+          .then(name => {
+            if (
+              generation === searchEpoch.current &&
+              name === savedRecipient.recipientUsername
+            )
+              setResolvedUsername(name);
+          })
+          .catch(() => {});
+    }
+    const incoming = (route.params as { intent?: PaymentIntent } | undefined)
       ?.intent;
     if (incoming) {
       setResolvedUsername(null);
@@ -164,7 +211,7 @@ export default function SendPaymentScreen({navigation}: Props) {
       if (generation !== searchEpoch.current) return;
       if (!result)
         throw new Error(
-          'This username is not registered on the configured Solana network.'
+          'This username is not registered on the configured Solana network.',
         );
       const registeredName = await reverseResolveAddress(result.address);
       if (generation !== searchEpoch.current) return;
@@ -182,11 +229,11 @@ export default function SendPaymentScreen({navigation}: Props) {
   const handleValidateAddress = () => {
     const input = addressInput.trim();
     if (input.startsWith('solana:')) {
-      const request = decodePaymentRequest(input);
+      const request = decodePaymentQr(input);
       if (!request) {
         Alert.alert(
           'Invalid request',
-          'The payment request is malformed, expired or for another network.'
+          'The payment request is malformed, expired or for another network.',
         );
         return;
       }
@@ -207,7 +254,8 @@ export default function SendPaymentScreen({navigation}: Props) {
     setAmount('');
   };
   const onKeyPress = (key: string) => {
-    if (sending || requestIntent?.amount) return;
+    if (sending || (requestIntent?.amount && !requestIntent.flexibleToken))
+      return;
     triggerHaptic.selection();
     setPreview(null);
     setEstimatedFee(null);
@@ -232,10 +280,12 @@ export default function SendPaymentScreen({navigation}: Props) {
     if (!resolvedAddress || sending) return;
     setSending(true);
     try {
-      let intent = requestIntent?.amount
+      let intent = requestIntent?.flexibleToken
+        ? null
+        : requestIntent?.amount
         ? requestIntent
         : requestIntent
-        ? {...requestIntent, amount}
+        ? { ...requestIntent, amount }
         : null;
       if (!intent) {
         let paymentAmount = amount;
@@ -245,14 +295,14 @@ export default function SendPaymentScreen({navigation}: Props) {
           requireFreshPrices(prices);
           paymentAmount = formatAtomic(
             fiatToAtomic(amount, prices['usd-coin'].inr, 6),
-            6
+            6,
           );
         }
         intent = createIntent(
           resolvedAddress,
           paymentAmount,
           selectedToken === 'SOL' ? null : USDC_MINT.toBase58(),
-          inr ? amount : undefined
+          inr ? amount : undefined,
         );
       }
       if (CLUSTER === 'mainnet-beta' && intent.mint === USDC_MINT.toBase58()) {
@@ -281,10 +331,11 @@ export default function SendPaymentScreen({navigation}: Props) {
         ...preview,
         counterpartyUsername: resolvedUsername || undefined,
       });
-      if (resolvedUsername)
+      if (resolvedUsername || note.trim())
         await recordTransaction({
           ...record,
-          counterpartyUsername: resolvedUsername,
+          counterpartyUsername: resolvedUsername || undefined,
+          note: note.trim() || undefined,
         });
       setConfirmModalVisible(false);
       navigation.navigate('TransactionStatus', {
@@ -293,11 +344,12 @@ export default function SendPaymentScreen({navigation}: Props) {
       });
       setPreview(null);
       setAmount('');
+      setNote('');
     } catch (error) {
       setConfirmModalVisible(false);
       Alert.alert(
         'Payment status',
-        (error as Error).message + ' Check History before retrying.'
+        (error as Error).message + ' Check History before retrying.',
       );
     } finally {
       setSending(false);
@@ -311,7 +363,7 @@ export default function SendPaymentScreen({navigation}: Props) {
   const canPay =
     validateAmount(
       amount,
-      selectedToken === 'SOL' ? 9 : selectedToken === 'INR' ? 2 : 6
+      selectedToken === 'SOL' ? 9 : selectedToken === 'INR' ? 2 : 6,
     ).valid && !sending;
 
   // Cash App-style amount entry (same pattern as NFC SendTap)
@@ -322,7 +374,7 @@ export default function SendPaymentScreen({navigation}: Props) {
       <View
         style={[
           styles.payRoot,
-          {paddingTop: insets.top + 8, paddingBottom: amountBottomPad},
+          { paddingTop: insets.top + 8, paddingBottom: amountBottomPad },
         ]}
       >
         <AmbientBackground />
@@ -356,47 +408,72 @@ export default function SendPaymentScreen({navigation}: Props) {
           <Text style={styles.bigAmount} numberOfLines={1} adjustsFontSizeToFit>
             {displayAmount}
           </Text>
-          <View style={styles.currencyRow}>
-            {availableTokens.map(t => (
-              <TouchableOpacity
-                key={t.symbol}
-                onPress={() => {
-                  if (!requestIntent) {
-                    setSelectedToken(t.symbol);
-                    setEstimatedFee(null);
-                    setPreview(null);
-                  }
-                }}
-                style={[
-                  styles.tokenPill,
-                  selectedToken === t.symbol && styles.tokenPillActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.tokenPillText,
-                    selectedToken === t.symbol && styles.tokenPillTextActive,
-                  ]}
-                >
-                  {t.symbol}
-                </Text>
-              </TouchableOpacity>
-            ))}
-            {estimatedFeeLamports !== null &&
-              validateAmount(
-                amount,
-                selectedToken === 'SOL' ? 9 : selectedToken === 'INR' ? 2 : 6
-              ).valid && (
-                <Text style={styles.gasHint}>
-                  Fee ~{formatAtomic(estimatedFeeLamports, 9)}
-                </Text>
-              )}
-          </View>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Choose payment coin"
+            disabled={!!requestIntent && !requestIntent.flexibleToken}
+            onPress={() => setTokenPicker(true)}
+            style={{
+              borderWidth: 1.5,
+              borderColor: colors.text,
+              borderRadius: 28,
+              paddingHorizontal: 18,
+              paddingVertical: 10,
+              flexDirection: 'row',
+              gap: 12,
+              alignItems: 'center',
+            }}
+          >
+            <Text
+              style={{ fontSize: 17, fontWeight: '600', color: colors.text }}
+            >
+              {selectedToken} ⌄
+            </Text>
+          </TouchableOpacity>
+          <Text
+            style={{ fontSize: 12, color: colors.textMuted, marginTop: 14 }}
+          >
+            Balance {tokenBalance || '—'} {selectedToken}
+          </Text>
+          {estimatedFeeLamports !== null && (
+            <Text style={styles.gasHint}>
+              Estimated fee and rent {formatAtomic(estimatedFeeLamports, 9)} SOL
+            </Text>
+          )}
           <Text style={styles.addrHint}>
             {truncateAddress(resolvedAddress, 8, 6)}
           </Text>
         </View>
 
+        <TextInput
+          value={note}
+          onChangeText={setNote}
+          placeholder="Add a note..."
+          placeholderTextColor={colors.textSubtle}
+          maxLength={140}
+          style={{
+            backgroundColor: colors.surfaceSolidElevated,
+            color: colors.text,
+            borderRadius: 20,
+            paddingHorizontal: 18,
+            paddingVertical: 12,
+            marginHorizontal: 24,
+            marginBottom: 8,
+          }}
+          accessibilityLabel="Payment note"
+        />
+        <TokenPicker
+          visible={tokenPicker}
+          onClose={() => setTokenPicker(false)}
+          selected={selectedToken}
+          address={address}
+          onSelect={symbol => {
+            setSelectedToken(symbol);
+            setAmount('');
+            setPreview(null);
+            setEstimatedFee(null);
+          }}
+        />
         <View style={styles.keypad}>
           {KEYS.map(row => (
             <View key={row.join('-')} style={styles.keypadRow}>
@@ -423,7 +500,9 @@ export default function SendPaymentScreen({navigation}: Props) {
           {sending ? (
             <ActivityIndicator color={colors.background} />
           ) : (
-            <Text style={styles.payButtonText}>Pay</Text>
+            <Text style={styles.payButtonText}>
+              Pay {amount || '0'} {selectedToken}
+            </Text>
           )}
         </TouchableOpacity>
 
@@ -446,7 +525,7 @@ export default function SendPaymentScreen({navigation}: Props) {
               preview
                 ? parseAtomic(
                     preview.intent.amount,
-                    preview.intent.mint ? 6 : 9
+                    preview.intent.mint ? 6 : 9,
                   )
                 : 0n
             }
@@ -620,26 +699,43 @@ function createStyles(colors: AppColors, isDark: boolean) {
   const glassStrong = isDark ? 'rgba(255,255,255,0.16)' : colors.surfaceSolid;
   const rim = isDark ? 'rgba(255,255,255,0.18)' : colors.border;
   return StyleSheet.create({
-    container: {flex: 1, backgroundColor: colors.background},
-    scrollView: {flex: 1},
-    content: {padding: 20, paddingBottom: 120},
-    header: {marginBottom: 18},
-    pageTitle: {fontSize: 34, fontWeight: '700', color: colors.text, letterSpacing: 0.4},
-    pageSubtitle: {fontSize: 15, color: colors.textMuted, marginTop: 4},
+    container: { flex: 1, backgroundColor: colors.background },
+    scrollView: { flex: 1 },
+    content: { padding: 20, paddingBottom: 120 },
+    header: { marginBottom: 18 },
+    pageTitle: {
+      fontSize: 30,
+      fontWeight: '700',
+      color: colors.text,
+      letterSpacing: 0.4,
+    },
+    pageSubtitle: { fontSize: 13, color: colors.textMuted, marginTop: 4 },
     modeToggle: {
       flexDirection: 'row',
-      backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : colors.surfaceElevated,
+      backgroundColor: isDark
+        ? 'rgba(255,255,255,0.08)'
+        : colors.surfaceElevated,
       borderRadius: 22,
       padding: 3,
       marginBottom: 24,
       borderWidth: 1,
       borderColor: rim,
     },
-    modeTab: {flex: 1, paddingVertical: 11, borderRadius: 19, alignItems: 'center'},
-    modeTabActive: {backgroundColor: glassStrong},
-    modeTabText: {fontSize: 14, fontWeight: '600', color: colors.textMuted},
-    modeTabTextActive: {color: colors.text, fontWeight: '700'},
-    sectionLabel: {fontSize: 13, color: colors.textMuted, marginBottom: 8, marginLeft: 4},
+    modeTab: {
+      flex: 1,
+      paddingVertical: 11,
+      borderRadius: 19,
+      alignItems: 'center',
+    },
+    modeTabActive: { backgroundColor: glassStrong },
+    modeTabText: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
+    modeTabTextActive: { color: colors.text, fontWeight: '700' },
+    sectionLabel: {
+      fontSize: 13,
+      color: colors.textMuted,
+      marginBottom: 8,
+      marginLeft: 4,
+    },
     inputRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -650,36 +746,129 @@ function createStyles(colors: AppColors, isDark: boolean) {
       marginBottom: 16,
       paddingRight: 6,
     },
-    inputPrefix: {paddingLeft: 18, paddingRight: 4, paddingVertical: 14},
-    inputPrefixText: {fontSize: 17, fontWeight: '600', color: colors.textMuted},
-    recipientInput: {flex: 1, fontSize: 17, paddingHorizontal: 8, paddingVertical: 14, backgroundColor: 'transparent', color: colors.text},
-    searchBtn: {paddingHorizontal: 16, height: 36, justifyContent: 'center', backgroundColor: colors.text, borderRadius: 18},
-    searchBtnText: {fontSize: 14, fontWeight: '600', color: colors.background},
-    payRoot: {flex: 1, backgroundColor: colors.background, paddingHorizontal: 20},
-    payHeader: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8},
-    closeBtn: {width: 36, height: 36, borderRadius: 18, backgroundColor: glassStrong, borderWidth: 1, borderColor: rim, alignItems: 'center', justifyContent: 'center'},
-    closeBtnSpacer: {width: 36},
-    payHeaderCenter: {alignItems: 'center', flex: 1},
-    avatar: {width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surfaceElevated, alignItems: 'center', justifyContent: 'center', marginBottom: 6},
-    avatarText: {fontSize: 18, fontWeight: '600', color: colors.text},
-    payHeaderTitle: {fontSize: 17, fontWeight: '600', color: colors.text},
-    payHeaderBalance: {marginTop: 3, fontSize: 13, color: colors.textMuted},
-    amountStage: {flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 12},
-    bigAmount: {fontSize: 64, fontWeight: '700', color: colors.text, letterSpacing: -1.5, maxWidth: '100%'},
-    currencyRow: {marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'center'},
-    currencyText: {fontSize: 16, fontWeight: '600', color: colors.textMuted},
-    gasHint: {fontSize: 12, color: colors.textSubtle},
-    addrHint: {marginTop: 10, fontSize: 12, color: colors.textMuted, fontFamily: 'monospace'},
-    tokenPill: {paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: rim, backgroundColor: glass},
-    tokenPillActive: {borderColor: colors.text, backgroundColor: colors.text},
-    tokenPillText: {fontSize: 14, fontWeight: '600', color: colors.textMuted},
-    tokenPillTextActive: {color: colors.background},
-    keypad: {paddingBottom: 8},
-    keypadRow: {flexDirection: 'row', justifyContent: 'space-between'},
-    key: {width: '33.33%', height: 64, alignItems: 'center', justifyContent: 'center'},
-    keyText: {fontSize: 30, fontWeight: '400', color: colors.text},
-    payButton: {backgroundColor: colors.text, borderRadius: 28, minHeight: 56, alignItems: 'center', justifyContent: 'center', marginTop: 8},
-    payButtonDisabled: {opacity: 0.35},
-    payButtonText: {fontSize: 17, fontWeight: '600', color: colors.background},
+    inputPrefix: { paddingLeft: 18, paddingRight: 4, paddingVertical: 14 },
+    inputPrefixText: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: colors.textMuted,
+    },
+    recipientInput: {
+      flex: 1,
+      fontSize: 15,
+      paddingHorizontal: 8,
+      paddingVertical: 14,
+      backgroundColor: 'transparent',
+      color: colors.text,
+    },
+    searchBtn: {
+      paddingHorizontal: 16,
+      height: 36,
+      justifyContent: 'center',
+      backgroundColor: colors.text,
+      borderRadius: 18,
+    },
+    searchBtnText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.background,
+    },
+    payRoot: {
+      flex: 1,
+      backgroundColor: colors.background,
+      paddingHorizontal: 20,
+    },
+    payHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 8,
+    },
+    closeBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: glassStrong,
+      borderWidth: 1,
+      borderColor: rim,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    closeBtnSpacer: { width: 36 },
+    payHeaderCenter: { alignItems: 'center', flex: 1 },
+    avatar: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: colors.surfaceElevated,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 6,
+    },
+    avatarText: { fontSize: 16, fontWeight: '600', color: colors.text },
+    payHeaderTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
+    payHeaderBalance: { marginTop: 3, fontSize: 13, color: colors.textMuted },
+    amountStage: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 12,
+    },
+    bigAmount: {
+      fontSize: 56,
+      fontWeight: '700',
+      color: colors.text,
+      letterSpacing: -1.5,
+      maxWidth: '100%',
+    },
+    currencyRow: {
+      marginTop: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+    },
+    currencyText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
+    gasHint: { fontSize: 12, color: colors.textSubtle },
+    addrHint: {
+      marginTop: 10,
+      fontSize: 12,
+      color: colors.textMuted,
+      fontFamily: 'monospace',
+    },
+    tokenPill: {
+      paddingHorizontal: 14,
+      paddingVertical: 7,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: rim,
+      backgroundColor: glass,
+    },
+    tokenPillActive: { borderColor: colors.text, backgroundColor: colors.text },
+    tokenPillText: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
+    tokenPillTextActive: { color: colors.background },
+    keypad: { paddingBottom: 8 },
+    keypadRow: { flexDirection: 'row', justifyContent: 'space-between' },
+    key: {
+      width: '33.33%',
+      height: 64,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    keyText: { fontSize: 26, fontWeight: '400', color: colors.text },
+    payButton: {
+      backgroundColor: colors.text,
+      borderRadius: 28,
+      minHeight: 56,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 8,
+    },
+    payButtonDisabled: { opacity: 0.35 },
+    payButtonText: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: colors.background,
+    },
   });
 }

@@ -10,7 +10,7 @@ This supersedes older statements below saying TapPay never imports or stores key
 The correct stable domain is **tappay-seeker.vercel.app** (the earlier `tappe` spelling
 was corrected). Do not ask the user to choose a domain again. Keep devnet only,
 the original screen styling and the physical-test limitations. User has an emulator
-only. See [updates.md](updates.md) for file-level behavior and [wallet flows](docs/WALLET_FLOWS.md).
+only. See [updates.md](updates.md) for file-level behavior and [wallet flows](README.md#wallets-and-recovery).
 
 Current branch `codex/native-acceptance`, draft PR #5, linked issues #4 and #8.
 Implementation and emulator checks below are complete; native PRF/provider,
