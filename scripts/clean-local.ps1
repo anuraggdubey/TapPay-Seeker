@@ -104,7 +104,7 @@ foreach ($target in $targets) {
 }
 
 # Legacy scaffold directories are removed only when genuinely empty, never recursively.
-foreach ($relative in @('__tests__/services', '__tests__/utils', '__tests__', 'contracts/AgoraBounty/mocks', 'contracts/AgoraBounty', 'contracts/test', 'contracts', 'test', 'onchain/test')) {
+foreach ($relative in @('__tests__/config', '__tests__/services', '__tests__/utils', '__tests__', 'contracts/AgoraBounty/mocks', 'contracts/AgoraBounty', 'contracts/test', 'contracts', 'test', 'onchain/test')) {
     $candidate = Get-CheckedTarget $relative
     if ($null -ne $candidate -and @(Get-ChildItem -LiteralPath $candidate -Force).Count -eq 0) {
         Remove-Item -LiteralPath $candidate
