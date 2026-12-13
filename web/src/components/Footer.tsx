@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { BrandMark } from './BrandMark';
-import { GITHUB_URL, PROGRAM_URL } from '../config';
+import { PROGRAM_URL } from '../config';
 
 export function Footer() {
   return (
@@ -36,11 +36,12 @@ export function Footer() {
             </div>
             <div>
               <span>Say hello</span>
-              <a href="https://x.com/tapxpay" target="_blank" rel="noreferrer">
+              <a
+                href="https://x.com/anuraggdubeyy"
+                target="_blank"
+                rel="noreferrer"
+              >
                 X / Twitter <ArrowUpRight size={12} />
-              </a>
-              <a href={GITHUB_URL} target="_blank" rel="noreferrer">
-                GitHub <ArrowUpRight size={12} />
               </a>
             </div>
           </div>

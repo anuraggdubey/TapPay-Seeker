@@ -164,7 +164,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({ isOpen, onClose })
           <ArrowUpRight size={18} />
         </Link>
         <a
-          href="https://x.com/tapxpay"
+          href="https://x.com/anuraggdubeyy"
           target="_blank"
           rel="noopener noreferrer"
           style={{
@@ -177,7 +177,7 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({ isOpen, onClose })
             textUnderlineOffset: '3px',
           }}
         >
-          Follow @tapxpay
+          Follow @anuraggdubeyy
         </a>
       </div>
 

@@ -4,7 +4,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   AtSign,
-  Check,
   Fingerprint,
   Plus,
   QrCode,
@@ -16,7 +15,9 @@ import { Footer } from '../components/Footer';
 import { PhonePreview } from '../components/PhonePreview';
 import { PaymentDemo } from '../components/PaymentDemo';
 import { DemoVideoSection } from '../components/DemoVideoSection';
-import { APP_SCREENS, APK_RELEASE, GITHUB_URL, PROGRAM_URL } from '../config';
+import { HeroExperience } from '../components/HeroExperience';
+import { useSiteMotion } from '../hooks/useSiteMotion';
+import { APP_SCREENS, APK_RELEASE, PROGRAM_URL } from '../config';
 
 const questions = [
   [
@@ -38,68 +39,12 @@ const questions = [
 ];
 
 export default function LandingPage() {
+  const { paused, toggleMotion } = useSiteMotion();
   return (
-    <div className="site-page">
+    <div className="site-page" data-motion={paused ? 'paused' : 'playing'}>
       <Navbar />
       <main id="main">
-        <section className="hero-section site-container">
-          <div className="hero-copy">
-            <a href="/download" className="release-label">
-              <i className="status-dot" /> TAPPAY {APK_RELEASE.version} IS HERE{' '}
-              <ArrowUpRight size={13} />
-            </a>
-            <h1>
-              Tap. Pay.
-              <br />
-              <span>Carry on.</span>
-            </h1>
-            <p className="hero-lede">
-              Everyday payments, with a little less friction. Send SOL or USDC
-              by tap, QR or @username.
-            </p>
-            <div className="hero-buttons">
-              <Link className="button" to="/download">
-                Get TapPay for Android <ArrowUpRight size={17} />
-              </Link>
-              <Link className="button button-quiet" to="/#watch-demo">
-                Watch the demo <ArrowRight size={16} />
-              </Link>
-            </div>
-            <p className="hero-note">
-              Made for Seeker. Open to Android.{' '}
-              <span>Currently on devnet.</span>
-            </p>
-          </div>
-          <div className="hero-art">
-            <span className="hero-art-label">
-              GOOD PAYMENTS. NO BIG PRODUCTION.
-            </span>
-            <div className="hero-phone-pair">
-              <PhonePreview
-                src={APP_SCREENS.home}
-                alt="TapPay home showing balances and recent payments"
-                eager
-                className="hero-phone-main"
-              />
-              <PhonePreview
-                src={APP_SCREENS.receipt}
-                alt="TapPay receipt for a USDC payment"
-                eager
-                className="hero-phone-receipt"
-              />
-              <div className="hero-paid-note">
-                <span>
-                  <Check size={15} />
-                </span>
-                Just like that.
-                <ArrowUpRight size={14} />
-              </div>
-            </div>
-            <span className="hero-art-bottom">
-              YOUR PHONE IS THE PAYMENT TERMINAL.
-            </span>
-          </div>
-        </section>
+        <HeroExperience paused={paused} onToggleMotion={toggleMotion} />
         <div className="platform-strip site-container">
           <span>A small app. A solid foundation.</span>
           <div>
@@ -278,14 +223,9 @@ export default function LandingPage() {
             <Link className="button" to="/download">
               Get TapPay <ArrowUpRight size={18} />
             </Link>
-            <a
-              className="text-link"
-              href={GITHUB_URL}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Take a look inside <ArrowUpRight size={16} />
-            </a>
+            <Link className="text-link" to="/docs">
+              Meet your new wallet <ArrowUpRight size={16} />
+            </Link>
           </div>
           <p>Android {APK_RELEASE.minAndroid}+ · SOL & USDC · Solana devnet</p>
           <a
