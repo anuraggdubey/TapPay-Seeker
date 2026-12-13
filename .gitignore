@@ -198,7 +198,6 @@ onchain/.anchor/
 /test/
 
 # Local working documents (README and screenshot assets remain public)
-/docs/ANCHOR_PROGRAM.md
 /docs/BUILD_PLAN.md
 /docs/CODE_OF_CONDUCT.md
 /docs/CONTRIBUTING.md
@@ -210,7 +209,6 @@ onchain/.anchor/
 /docs/REPOSITORY_CLEANUP.md
 /docs/requirement.txt
 /docs/REQUIREMENTS.md
-/docs/RPC_AND_PRIVACY.md
 /docs/SECURITY_REVIEW.md
 /docs/SOLANA_MIGRATION_AUDIT.md
 /docs/SOLANA_MOBILE_TEMPLATE.md
@@ -218,3 +216,8 @@ onchain/.anchor/
 /docs/SUPABASE_MAINNET.md
 /docs/TapPay-Technical-Spec.md
 /docs/WALLET_FLOWS.md
+
+# Local handoff notes and submission checklists
+/takeover.md
+/checklist.md
+/docs/SUBMISSION.md

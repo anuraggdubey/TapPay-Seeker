@@ -4,7 +4,7 @@ This records the changes requested in the full application-flow review. The user
 approved native Solana wallet creation/import and encrypted passkey recovery,
 with `tappay-seeker.vercel.app` as the stable domain. The app remains devnet-only.
 Implementation, automated checks and native acceptance are tracked separately in
-[checklist.md](checklist.md). Resume using [takeover.md](takeover.md).
+`checklist.md` (local only). Resume using `takeover.md` (local only).
 
 ## Wallet creation, import and login
 

@@ -135,7 +135,7 @@ TapPay began as an earlier payment app. **The submission is the separate Solana 
 
 The imported baseline is [`b743789`](https://github.com/anuraggdubey/TapPay-Seeker/commit/b743789). From 11 December onward, the repository records the Solana work: replacement of the previous chain stack, MWA authorization/signing, the Anchor payment program and devnet deployment, server-side CoinGecko pricing and freshness checks, Solana ownership proofs, encrypted history/recovery, protected local wallets, Android identity association and the native QR scanner.
 
-The original app's visual/transport foundation predates this port. See the [dated commit history](https://github.com/anuraggdubey/TapPay-Seeker/commits/main/) and [submission checklist](docs/SUBMISSION.md) for the boundary and remaining checks.
+The original app's visual/transport foundation predates this port. See the [dated commit history](https://github.com/anuraggdubey/TapPay-Seeker/commits/main/) for the development timeline, and the [retained scaffold provenance](docs/solana-mobile-template/PROVENANCE.md) for the template adaptation.
 
 ## Run locally
 
@@ -194,7 +194,7 @@ For program builds/tests, see the `program:*` scripts in [package.json](package.
 
 Recorded native devnet checks include MWA-signed SOL payment, INR request generation, receipt persistence and same-wallet history recovery. The 1.0.3 scanner has focused native JVM tests. The maintainer confirmed device testing complete on 13 December 2026. Keep recovery phrases: a visible system passkey is not proof that its matching encrypted wallet backup was uploaded. Device-only backups do not survive uninstall.
 
-This is a devnet submission build. Mainnet checkout, independent security review and dApp Store publication remain future release work. [Submission checklist and evidence](docs/SUBMISSION.md).
+This is a devnet submission build. Mainnet checkout, independent security review and dApp Store publication remain future release work. See the [payment program and verification details](docs/ANCHOR_PROGRAM.md) and [RPC/privacy boundaries](docs/RPC_AND_PRIVACY.md).
 
 <details>
 <summary>Build a signed Android release</summary>
@@ -222,7 +222,7 @@ Unsigned output is not installable until signed. Windows maintainers with the ex
 | `backend/` | Optional Rust/Axum market gateway |
 | `web/` | Website, APK download page and interactive product previews |
 | `tests/`, `scripts/` | App/protocol tests, deployment and verification tooling |
-| `docs/` | Submission checklist, screenshots and retained template provenance/license |
+| `docs/` | Payment program, RPC/privacy notes, screenshots and retained template provenance/license |
 
 Built by [Anurag Dubey](https://github.com/anuraggdubey) · [On X](https://x.com/anuraggdubeyy)
 
