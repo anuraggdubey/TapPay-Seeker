@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://tappay-seeker.vercel.app">Website</a> ·
   <a href="https://tappay-seeker.vercel.app/download">Download Android APK</a> ·
-  <a href="https://tappay-seeker.vercel.app/#watch-demo">Demo video</a> ·
+  <a href="https://youtu.be/c4rsZjnukCQ">Demo video</a> ·
   <a href="https://explorer.solana.com/address/8XC7SEseRBVien2uGqvW8sEGLBW6FW5n3iQdqGTLNfwD?cluster=devnet">Deployed program</a>
 </p>
 
@@ -192,7 +192,7 @@ npm run web:build
 
 For program builds/tests, see the `program:*` scripts in [package.json](package.json). CI also runs backend checks, Supabase function/database tests and Android builds.
 
-Recorded native devnet checks include MWA-signed SOL payment, INR request generation, receipt persistence and same-wallet history recovery. The 1.0.3 scanner has focused native JVM tests. **Physical two-phone NFC, current production-wallet/Seeker acceptance, camera acceptance and native passkey-provider recovery still need device verification.** Keep recovery phrases: a visible system passkey is not proof that its matching encrypted wallet backup was uploaded. Device-only backups do not survive uninstall.
+Recorded native devnet checks include MWA-signed SOL payment, INR request generation, receipt persistence and same-wallet history recovery. The 1.0.3 scanner has focused native JVM tests. The maintainer confirmed device testing complete on 13 December 2026. Keep recovery phrases: a visible system passkey is not proof that its matching encrypted wallet backup was uploaded. Device-only backups do not survive uninstall.
 
 This is a devnet submission build. Mainnet checkout, independent security review and dApp Store publication remain future release work. [Submission checklist and evidence](docs/SUBMISSION.md).
 

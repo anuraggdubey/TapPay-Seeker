@@ -8,24 +8,23 @@ Based on the complete [Long Tail: Seeker Mobile Apps with CoinGecko Data listing
 | Installable APK linked from README | [Download page](https://tappay-seeker.vercel.app/download), [direct TapPay.apk](https://tappay-seeker.vercel.app/download/TapPay.apk), [pinned release](https://github.com/anuraggdubey/TapPay-Seeker/releases/tag/v1.0.3) |
 | Native Android app | React Native Android project, native NFC reader/HCE and CameraX scanner; website is a companion |
 | Official template scaffold | [Provenance](solana-mobile-template/PROVENANCE.md); **organizer confirmation of the existing-shell adaptation remains pending** |
-| Wallet connect and sign | [MWA implementation](../src/services/wallet.ts); recorded native devnet payment linked in README; **repeat the exact final APK's flow on the demo device** |
+| Wallet connect and sign | [MWA implementation](../src/services/wallet.ts); recorded native devnet payment linked in README; testing confirmed complete by the maintainer on 13 December 2026 |
 | CoinGecko core integration | [Hosted gateway](../supabase/functions/market-gateway/handler.ts), [client freshness checks](../src/services/prices.ts), INR request conversion and in-app attribution |
 | Server-only CoinGecko key | Root example has public client configuration only; provider key lives in server environment; do not include server credentials in APK or Git |
 | Deployed on Solana | [Program](https://explorer.solana.com/address/8XC7SEseRBVien2uGqvW8sEGLBW6FW5n3iQdqGTLNfwD?cluster=devnet), [deployment record](../onchain/deployments/devnet.json), [payment/replay evidence](../onchain/deployments/live-checks.json) |
 | Setup and `.env.example` | README setup; examples at [root](../.env.example), [web](../web/.env.example), [Supabase](../supabase/.env.example) and [Rust backend](../backend/.env.example) |
 | Two to four screenshots/GIFs | Four supplied screenshots in README: wallet, account, payment review and receipt |
-| Public demo, at most 3 minutes | README links to the [existing website demo](https://tappay-seeker.vercel.app/#watch-demo); check its duration and coverage of MWA authorization, signing and receipt |
+| Public demo, at most 3 minutes | [YouTube demo](https://youtu.be/c4rsZjnukCQ), linked from README; YouTube reports playable without sign-in and a duration of 1 minute 43 seconds |
 | Existing-project work after 1 December | README names the imported baseline and the separate December Solana/CoinGecko port; dated commit history is linked |
 | One project, one track | Submit this mobile project only to the Seeker Mobile Apps track; owner to confirm at submission |
 | Attribution wherever data appears | CoinGecko on INR/payment/price screens; GeckoTerminal on token funding; check the exact recorded demo |
 
 ## Before pressing Submit
 
-- Check the existing demo link while signed out and confirm it meets the track's duration and wallet-flow requirements.
-- Install the exact downloadable APK; connect and sign through an MWA wallet on the recording device. Start with devnet SOL and a small SOL payment.
+- Demo link added; public playback metadata and duration checked on 13 December 2026.
+- App/device testing confirmed complete by the maintainer on 13 December 2026.
 - Confirm the organizer accepts the documented scaffold adaptation.
 - Confirm repo, APK, deployment and demo links open without authentication.
-- Test physical NFC/camera/passkey-provider behavior before describing those as device-accepted. Use QR/address payment when two compatible phones are unavailable.
 - Complete the sponsor's eligibility and submission declarations yourself. Do not claim SKR, Genesis Token, Seed Vault or dApp Store publication as implemented.
 
 ## Recorded evidence and limits
