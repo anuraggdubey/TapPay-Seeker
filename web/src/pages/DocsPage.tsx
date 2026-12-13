@@ -4,7 +4,7 @@ import { ArrowRight, ArrowUpRight, BookOpen, Check } from 'lucide-react';
 import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
 import { DocsDemoVideo } from '../components/DemoVideoSection';
-import { APK_RELEASE, GITHUB_URL, PROGRAM_URL } from '../config';
+import { APK_RELEASE, PROGRAM_URL } from '../config';
 
 const sections = [
   { id: 'overview', label: 'Start here' },
@@ -42,16 +42,8 @@ export default function DocsPage() {
           <span className="eyebrow">
             <BookOpen size={14} /> THE TAPPAY GUIDE
           </span>
-          <h1>
-            A good place
-            <br />
-            <span>to get started.</span>
-          </h1>
-          <p>
-            Everything you need for your first payment.
-            <br />
-            And the little details you might want to know.
-          </p>
+          <h1>Your first tap starts here.</h1>
+          <p>Set up your wallet. Make a payment. Find your answers.</p>
         </header>
         <div className="guide-layout">
           <aside className="guide-sidebar">
@@ -140,15 +132,8 @@ export default function DocsPage() {
               </p>
               <p>
                 The external wallet manages its keys and signing. On an
-                emulator, you can use the official{' '}
-                <a
-                  href="https://github.com/solana-mobile/mobile-wallet-adapter/releases"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Fake Wallet
-                </a>{' '}
-                with a stable test account.
+                emulator, you can use the official Fake Wallet with a stable
+                test account.
               </p>
             </section>
             <section id="tap-pay">
@@ -322,15 +307,6 @@ export default function DocsPage() {
               <p className="guide-code">
                 8XC7SEseRBVien2uGqvW8sEGLBW6FW5n3iQdqGTLNfwD
               </p>
-              <a
-                className="text-link"
-                href={GITHUB_URL}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Explore the source and deployment records{' '}
-                <ArrowUpRight size={14} />
-              </a>
             </section>
             <section id="troubleshooting">
               <span className="eyebrow">09 / WHEN YOU NEED A HAND</span>
@@ -379,19 +355,11 @@ export default function DocsPage() {
               <p id="community">
                 Still need a hand? Find us at{' '}
                 <a
-                  href="https://x.com/tapxpay"
+                  href="https://x.com/anuraggdubeyy"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  @tapxpay
-                </a>{' '}
-                or open an issue on{' '}
-                <a
-                  href={`${GITHUB_URL}/issues`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  GitHub
+                  @anuraggdubeyy
                 </a>
                 .
               </p>

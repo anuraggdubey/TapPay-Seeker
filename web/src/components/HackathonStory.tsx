@@ -99,14 +99,14 @@ export const HackathonStory: React.FC = () => {
                   <span>Seeker track</span>
                 </a>
                 <a
-                  href="https://github.com/anuraggdubey/Tap-Pay"
+                  href="/docs"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-phantom-secondary"
                   style={{ padding: '12px 20px', fontSize: '14px' }}
                 >
                   <ExternalLink size={16} />
-                  <span>GitHub Repository</span>
+                  <span>TapPay guide</span>
                 </a>
               </div>
 
