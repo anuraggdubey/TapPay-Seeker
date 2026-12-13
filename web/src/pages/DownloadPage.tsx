@@ -160,9 +160,6 @@ export default function DownloadPage() {
                 </div>
               </dl>
               <div className="release-links">
-                <a className="text-link" href={APK_RELEASE.sourceUrl}>
-                  Download from GitHub <ArrowUpRight size={14} />
-                </a>
                 <a className="text-link" href="/download/release.json">
                   Release details <ArrowRight size={14} />
                 </a>
