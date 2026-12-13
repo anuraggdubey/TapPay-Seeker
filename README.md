@@ -224,6 +224,6 @@ Unsigned output is not installable until signed. Windows maintainers with the ex
 | `tests/`, `scripts/` | App/protocol tests, deployment and verification tooling |
 | `docs/` | Submission checklist, screenshots and retained template provenance/license |
 
-Built by [Anurag Dubey](https://github.com/anuraggdubey) · [TapPay on X](https://x.com/tapxpay)
+Built by [Anurag Dubey](https://github.com/anuraggdubey) · [On X](https://x.com/anuraggdubeyy)
 
 Submitted to [Long Tail: Seeker Mobile Apps with CoinGecko Data](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data). Market data provided by [CoinGecko](https://www.coingecko.com/en/api), with on-chain token data from [GeckoTerminal](https://www.geckoterminal.com/). Upstream template notices are retained in [docs/solana-mobile-template](docs/solana-mobile-template/).
