@@ -11,7 +11,7 @@ const MARQUEE =
 const STEPS = [
   { n: '01', title: 'Tap', body: 'Hold two Android phones together — backs aligned.' },
   { n: '02', title: 'Sign', body: 'Amount and recipient over HCE; confirm on device.' },
-  { n: '03', title: 'Settle', body: 'Mainnet receipt lands before the UI finishes.' },
+  { n: '03', title: 'Verify', body: 'Open the payment receipt and inspect its transaction.' },
 ];
 
 export const DemoVideoSection: React.FC = () => {
@@ -22,7 +22,7 @@ export const DemoVideoSection: React.FC = () => {
           <div className="demo-cinema-kicker">
             <span className="demo-cinema-rec" aria-hidden />
             <Radio size={14} strokeWidth={2.5} />
-            Live product film
+            Earlier prototype film
           </div>
           <h2 id="watch-demo-title" className="demo-cinema-title">
             One tap.
@@ -30,7 +30,7 @@ export const DemoVideoSection: React.FC = () => {
             <em>One tap.</em> On Seeker.
           </h2>
           <p className="demo-cinema-sub">
-            Real NFC, real phones — tap to pay on Solana, with prices from CoinGecko.
+            Earlier TapPay prototype footage. Install the current Android build to try the Solana devnet port with CoinGecko pricing.
           </p>
         </header>
 
@@ -41,11 +41,11 @@ export const DemoVideoSection: React.FC = () => {
               <div className="demo-cinema-phone-zone">
                 <div className="demo-cinema-chip demo-cinema-chip--a">
                   <Zap size={14} />
-                  ~1s finality
+                  Earlier build
                 </div>
                 <div className="demo-cinema-chip demo-cinema-chip--b">
                   <Timer size={14} />
-                  Chain 143
+                  Prototype footage
                 </div>
 
                 <div className="realistic-phone-chassis demo-cinema-phone">
@@ -59,7 +59,7 @@ export const DemoVideoSection: React.FC = () => {
                         playsInline
                         preload="metadata"
                         poster={POSTER}
-                        aria-label="TapPay demo: Solana NFC tap payment on Seeker"
+                        aria-label="Earlier TapPay prototype video"
                       >
                         <source src={DEMO_SRC} type="video/mp4" />
                       </video>
@@ -69,7 +69,7 @@ export const DemoVideoSection: React.FC = () => {
 
               <div className="demo-cinema-panel">
                 <p className="demo-cinema-panel-lede">
-                  Watch the full flow from home screen to confirmed payment — no cuts, no custody, no seed phrases.
+                  This archived film shows the earlier payment experience. The hackathon README will link the current Android wallet-flow demo.
                 </p>
                 <ol className="demo-cinema-steps">
                   {STEPS.map((step) => (
@@ -116,7 +116,7 @@ export function DocsDemoVideo() {
           <source src={DEMO_SRC} type="video/mp4" />
         </video>
       </div>
-      <figcaption className="docs-video-embed-caption">Watch the full tap-to-pay flow on a real device.</figcaption>
+      <figcaption className="docs-video-embed-caption">Earlier TapPay prototype footage. The current APK uses Solana devnet.</figcaption>
     </figure>
   );
 }
