@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://tappay-seeker.vercel.app">Website</a> ·
   <a href="https://tappay-seeker.vercel.app/download">Download Android APK</a> ·
-  <a href="#demo-video">Demo video — link pending</a> ·
+  <a href="https://tappay-seeker.vercel.app/#watch-demo">Demo video</a> ·
   <a href="https://explorer.solana.com/address/8XC7SEseRBVien2uGqvW8sEGLBW6FW5n3iQdqGTLNfwD?cluster=devnet">Deployed program</a>
 </p>
 
@@ -42,25 +42,6 @@ You can also create or import a protected wallet inside TapPay. Biometric/device
 SHA-256 (TapPay.apk)
 1760fdc09277807ed1c0a6908c41e31e493259778421a119d85d15afba90adb7
 ```
-
-## Demo video
-
-**Video URL:** _Add your public YouTube, Loom or X link here before submission._
-
-<!-- Replace the line above with: [Watch the TapPay demo](YOUR_PUBLIC_VIDEO_URL)
-     Also replace the top "Demo video — link pending" anchor with that URL. -->
-
-Keep the final video at **3 minutes or less**. Show the installed Android app, not only the website simulator.
-
-| Time | Show |
-| --- | --- |
-| 0:00–0:20 | The merchant/customer problem and TapPay on an Android device |
-| 0:20–0:50 | Connect through MWA and approve the wallet connection |
-| 0:50–1:25 | Create an INR request; show CoinGecko attribution and the USDC conversion |
-| 1:25–2:20 | Receive the request, review the payment and approve in the wallet |
-| 2:20–3:00 | Confirmed receipt, Explorer transaction and persistent History |
-
-Show NFC with two real phones when available; otherwise demonstrate QR/address payment and identify NFC as awaiting physical acceptance.
 
 ## Screenshots
 
