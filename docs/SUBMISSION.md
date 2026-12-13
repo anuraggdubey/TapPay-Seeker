@@ -13,7 +13,7 @@ Based on the complete [Long Tail: Seeker Mobile Apps with CoinGecko Data listing
 | Server-only CoinGecko key | Root example has public client configuration only; provider key lives in server environment; do not include server credentials in APK or Git |
 | Deployed on Solana | [Program](https://explorer.solana.com/address/8XC7SEseRBVien2uGqvW8sEGLBW6FW5n3iQdqGTLNfwD?cluster=devnet), [deployment record](../onchain/deployments/devnet.json), [payment/replay evidence](../onchain/deployments/live-checks.json) |
 | Setup and `.env.example` | README setup; examples at [root](../.env.example), [web](../web/.env.example), [Supabase](../supabase/.env.example) and [Rust backend](../backend/.env.example) |
-| Two to four screenshots/GIFs | Four recorded native integration screenshots in README; their build provenance is labeled |
+| Two to four screenshots/GIFs | Four supplied screenshots in README: wallet, account, payment review and receipt |
 | Public demo, at most 3 minutes | README links to the [existing website demo](https://tappay-seeker.vercel.app/#watch-demo); check its duration and coverage of MWA authorization, signing and receipt |
 | Existing-project work after 1 December | README names the imported baseline and the separate December Solana/CoinGecko port; dated commit history is linked |
 | One project, one track | Submit this mobile project only to the Seeker Mobile Apps track; owner to confirm at submission |
