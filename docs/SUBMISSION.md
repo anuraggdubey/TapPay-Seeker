@@ -14,14 +14,14 @@ Based on the complete [Long Tail: Seeker Mobile Apps with CoinGecko Data listing
 | Deployed on Solana | [Program](https://explorer.solana.com/address/8XC7SEseRBVien2uGqvW8sEGLBW6FW5n3iQdqGTLNfwD?cluster=devnet), [deployment record](../onchain/deployments/devnet.json), [payment/replay evidence](../onchain/deployments/live-checks.json) |
 | Setup and `.env.example` | README setup; examples at [root](../.env.example), [web](../web/.env.example), [Supabase](../supabase/.env.example) and [Rust backend](../backend/.env.example) |
 | Two to four screenshots/GIFs | Four recorded native integration screenshots in README; their build provenance is labeled |
-| Public demo, at most 3 minutes | **Owner to add URL** in README; show device/emulator, MWA authorization, signing and receipt |
+| Public demo, at most 3 minutes | README links to the [existing website demo](https://tappay-seeker.vercel.app/#watch-demo); check its duration and coverage of MWA authorization, signing and receipt |
 | Existing-project work after 1 December | README names the imported baseline and the separate December Solana/CoinGecko port; dated commit history is linked |
 | One project, one track | Submit this mobile project only to the Seeker Mobile Apps track; owner to confirm at submission |
 | Attribution wherever data appears | CoinGecko on INR/payment/price screens; GeckoTerminal on token funding; check the exact recorded demo |
 
 ## Before pressing Submit
 
-- Add the public demo link in both README locations and check it while signed out.
+- Check the existing demo link while signed out and confirm it meets the track's duration and wallet-flow requirements.
 - Install the exact downloadable APK; connect and sign through an MWA wallet on the recording device. Start with devnet SOL and a small SOL payment.
 - Confirm the organizer accepts the documented scaffold adaptation.
 - Confirm repo, APK, deployment and demo links open without authentication.
