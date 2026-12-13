@@ -39,9 +39,9 @@ describe('web security headers', () => {
     expect(directive(csp, 'script-src')).not.toContain("'unsafe-inline'");
   });
 
-  it('allows only the exact Supabase project and Turnstile for network and frames', () => {
+  it('allows the exact Supabase project, Turnstile and the privacy-enhanced demo player', () => {
     expect(directive(csp, 'connect-src')).toEqual(["'self'", 'https://nmqdajkipbsihuqeyrmm.supabase.co']);
-    expect(directive(csp, 'frame-src')).toEqual(['https://challenges.cloudflare.com']);
+    expect(directive(csp, 'frame-src')).toEqual(['https://challenges.cloudflare.com', 'https://www.youtube-nocookie.com']);
     // No wildcard or blanket https: sources anywhere.
     for (const source of csp.split(/[\s;]+/)) {
       expect(source === '*' || source === 'https:' || source === 'http:').toBe(false);
