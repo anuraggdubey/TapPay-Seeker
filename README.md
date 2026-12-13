@@ -45,11 +45,11 @@ SHA-256 (TapPay.apk)
 
 ## Screenshots
 
-Recorded native devnet screens from the Solana integration build. These show the implemented wallet/payment flow; the current 1.0.3 APK has a refreshed interface. They are separate from the [newer UI design references](docs/screenshots/ui/).
+Wallet balances, account identity, payment review and payment receipt.
 
-| Wallet & balances | Account & identity | Payment review | Verified receipt |
+| Wallet & balances | Account & identity | Payment review | Payment receipt |
 | :---: | :---: | :---: | :---: |
-| <a href="docs/screenshots/solana-home.png"><img src="docs/screenshots/solana-home.png" alt="Native Solana wallet home and balances" width="185" /></a> | <a href="docs/screenshots/solana-account.png"><img src="docs/screenshots/solana-account.png" alt="Connected Solana account" width="185" /></a> | <a href="docs/screenshots/solana-payment-review.png"><img src="docs/screenshots/solana-payment-review.png" alt="Recipient and amount reviewed before signing" width="185" /></a> | <a href="docs/screenshots/solana-receipt.png"><img src="docs/screenshots/solana-receipt.png" alt="Confirmed devnet payment receipt" width="185" /></a> |
+| <a href="docs/screenshots/tappay-home.png"><img src="docs/screenshots/tappay-home.png" alt="TapPay wallet balances and recent transactions" width="185" /></a> | <a href="docs/screenshots/tappay-account.png"><img src="docs/screenshots/tappay-account.png" alt="TapPay account identity and recovery options" width="185" /></a> | <a href="docs/screenshots/tappay-payment-review.png"><img src="docs/screenshots/tappay-payment-review.png" alt="USDC payment review with recipient and fee" width="185" /></a> | <a href="docs/screenshots/tappay-receipt.png"><img src="docs/screenshots/tappay-receipt.png" alt="USDC payment receipt and Explorer link" width="185" /></a> |
 
 ## What you can do
 
