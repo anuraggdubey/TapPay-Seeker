@@ -1,7 +1,4 @@
-/**
- * TapPay Global Configuration
- *
- * The APK is not publicly available yet — the website routes every
- * "Download" action to the /download "Seeker APK coming soon" page.
- */
-export const APK_COMING_SOON_PATH = '/download';
+import release from '../public/download/release.json';
+
+export const APK_DOWNLOAD_PATH = '/download/TapPay.apk';
+export const APK_RELEASE = release;

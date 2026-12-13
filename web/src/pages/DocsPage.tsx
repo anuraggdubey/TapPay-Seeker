@@ -359,12 +359,12 @@ export default function DocsPage() {
             <section id="testing" className="docs-section">
               <h2>Get the app</h2>
               <p>
-                The Seeker APK is coming soon. Follow progress on the{' '}
-                <Link to="/download">APK page</Link> — no developer setup required once it launches.
+                Install the signed TapPay devnet build from the{' '}
+                <Link to="/download">APK download page</Link>. No developer setup required.
               </p>
               <ul>
-                <li>Download and install the APK on any Android phone (Android 10+).</li>
-                <li>After installing, turn on <strong>NFC</strong> on both phones and allow TapPay to use it.</li>
+                <li>Download TapPay.apk and install it on Android 7.0+. Use devnet funds for testing.</li>
+                <li>For taps, turn on <strong>NFC</strong> on both compatible phones. QR and username payments work without NFC.</li>
                 <li>If taps fail, disable battery saver limits for TapPay and keep phones steady, backs together.</li>
                 <li>
                   No second phone handy? Use the <Link to="/#demo">NFC simulator</Link> on the home page to see how tap

@@ -132,7 +132,7 @@ export const Navbar: React.FC = () => {
               className="nav-download-join"
               style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
-              APK Coming Soon
+              Download TapPay
             </Link>
 
             <button
@@ -205,7 +205,7 @@ export const Navbar: React.FC = () => {
             style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', marginTop: 8 }}
             onClick={() => setMobileMenuOpen(false)}
           >
-            APK Coming Soon
+            Download TapPay
           </Link>
         </div>
       )}
