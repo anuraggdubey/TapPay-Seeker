@@ -5,6 +5,7 @@ import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
 import { DocsDemoVideo } from '../components/DemoVideoSection';
 import { APK_RELEASE, PROGRAM_URL } from '../config';
+import { trackApkDownload } from '../lib/analytics';
 
 const sections = [
   { id: 'overview', label: 'Start here' },
@@ -59,7 +60,11 @@ export default function DocsPage() {
                 </a>
               ))}
             </nav>
-            <Link className="text-link" to="/download">
+            <Link
+              className="text-link"
+              to="/download"
+              onClick={() => trackApkDownload('docs-sidebar')}
+            >
               Get the app <ArrowUpRight size={14} />
             </Link>
           </aside>
@@ -109,7 +114,11 @@ export default function DocsPage() {
                 it. This release targets Android; the website is a product
                 preview, not a payment terminal.
               </p>
-              <Link className="text-link" to="/download">
+              <Link
+                className="text-link"
+                to="/download"
+                onClick={() => trackApkDownload('docs-requirements')}
+              >
                 Download the signed APK <ArrowRight size={15} />
               </Link>
             </section>
@@ -369,7 +378,11 @@ export default function DocsPage() {
         <section className="guide-end" id="testing">
           <span className="eyebrow">READY WHEN YOU ARE</span>
           <h2>Give it a tap.</h2>
-          <Link className="button" to="/download">
+          <Link
+            className="button"
+            to="/download"
+            onClick={() => trackApkDownload('docs-end')}
+          >
             Get TapPay for Android <ArrowUpRight size={16} />
           </Link>
         </section>

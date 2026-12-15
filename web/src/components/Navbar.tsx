@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
 import { BrandMark } from './BrandMark';
+import { trackApkDownload } from '../lib/analytics';
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
@@ -30,7 +31,11 @@ export function Navbar() {
           <NavLink to="/docs">Guide</NavLink>
         </nav>
         <div className="nav-actions">
-          <Link className="button button-small" to="/download">
+          <Link
+            className="button button-small"
+            to="/download"
+            onClick={() => trackApkDownload('navbar')}
+          >
             Get TapPay <ArrowUpRight size={15} />
           </Link>
           <button

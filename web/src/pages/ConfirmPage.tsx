@@ -4,6 +4,7 @@ import { confirmWaitlist } from '../services/waitlist';
 import { Check } from 'lucide-react';
 import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
+import { trackApkDownload } from '../lib/analytics';
 
 type State = 'working' | 'done' | 'invalid' | 'error';
 
@@ -69,7 +70,11 @@ export default function ConfirmPage() {
               <p>Please try the link again in a moment.</p>
             </>
           )}
-          <Link to="/download" className="text-link">
+          <Link
+            to="/download"
+            className="text-link"
+            onClick={() => trackApkDownload('confirm')}
+          >
             Explore TapPay →
           </Link>
         </div>

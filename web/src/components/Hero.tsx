@@ -16,6 +16,7 @@ import {
   TapPayMockSettings,
   TapPayMockTxDetail,
 } from './tappay-mock/TapPayMockScreens';
+import { trackApkDownload } from '../lib/analytics';
 
 
 type FlowStep = 'home' | 'amount' | 'nfc_search' | 'success' | 'history' | 'tx_detail' | 'settings';
@@ -189,7 +190,11 @@ export const Hero: React.FC = () => {
           </p>
 
           <div className="hero-actions">
-            <Link to="/download" className="hero-btn hero-btn--primary">
+            <Link
+              to="/download"
+              className="hero-btn hero-btn--primary"
+              onClick={() => trackApkDownload('hero')}
+            >
               <span>Get the app</span>
               <ArrowUpRight size={16} />
             </Link>

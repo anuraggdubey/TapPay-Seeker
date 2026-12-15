@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { BrandMark } from './BrandMark';
 import { PROGRAM_URL } from '../config';
+import { trackApkDownload } from '../lib/analytics';
 
 export function Footer() {
   return (
@@ -22,7 +23,9 @@ export function Footer() {
           <div className="footer-links">
             <div>
               <span>Explore</span>
-              <Link to="/download">Get the app</Link>
+              <Link to="/download" onClick={() => trackApkDownload('footer')}>
+                Get the app
+              </Link>
               <Link to="/#watch-demo">Watch demo</Link>
               <Link to="/#demo">App preview</Link>
             </div>

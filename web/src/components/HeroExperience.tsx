@@ -11,6 +11,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { APP_SCREENS, APK_RELEASE } from '../config';
+import { trackApkDownload } from '../lib/analytics';
 import { PhonePreview } from './PhonePreview';
 
 const steps = [
@@ -57,7 +58,11 @@ export function HeroExperience({
       aria-labelledby="hero-title"
     >
       <div className="kinetic-copy">
-        <Link to="/download" className="release-label">
+        <Link
+          to="/download"
+          className="release-label"
+          onClick={() => trackApkDownload('hero-release')}
+        >
           <i className="status-dot" /> TAPPAY {APK_RELEASE.version} · MADE FOR
           ANDROID <ArrowUpRight size={13} />
         </Link>
@@ -82,7 +87,11 @@ export function HeroExperience({
           QR or an @username.
         </p>
         <div className="hero-buttons">
-          <Link className="button" to="/download">
+          <Link
+            className="button"
+            to="/download"
+            onClick={() => trackApkDownload('hero')}
+          >
             Get TapPay <ArrowUpRight size={18} />
           </Link>
           <Link className="button button-quiet" to="/#watch-demo">

@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { X, Smartphone, ArrowUpRight } from 'lucide-react';
 import { stopSmoothScroll, startSmoothScroll } from '../motion/lenisStore';
+import { trackApkDownload } from '../lib/analytics';
 
 
 interface DownloadModalProps {
@@ -140,7 +141,12 @@ export const DownloadModal: React.FC<DownloadModalProps> = ({ isOpen, onClose })
           </p>
         </div>
 
-        <Link to="/download" onClick={onClose}
+        <Link
+          to="/download"
+          onClick={() => {
+            trackApkDownload('download-modal');
+            onClose();
+          }}
           className="phantom-btn-pill"
           style={{
             width: '100%',

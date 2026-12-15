@@ -33,14 +33,23 @@ describe('web security headers', () => {
     expect(csp).toContain('upgrade-insecure-requests');
   });
 
-  it('allows scripts only from self and Cloudflare Turnstile (no inline, no eval)', () => {
-    expect(directive(csp, 'script-src')).toEqual(["'self'", 'https://challenges.cloudflare.com']);
+  it('allows scripts only from self, Cloudflare Turnstile and Vercel analytics (no inline, no eval)', () => {
+    expect(directive(csp, 'script-src')).toEqual([
+      "'self'",
+      'https://challenges.cloudflare.com',
+      'https://va.vercel-scripts.com',
+    ]);
     expect(csp).not.toContain("'unsafe-eval'");
     expect(directive(csp, 'script-src')).not.toContain("'unsafe-inline'");
   });
 
-  it('allows the exact Supabase project, Turnstile and the privacy-enhanced demo player', () => {
-    expect(directive(csp, 'connect-src')).toEqual(["'self'", 'https://nmqdajkipbsihuqeyrmm.supabase.co']);
+  it('allows the exact Supabase project, Turnstile, Vercel analytics and the privacy-enhanced demo player', () => {
+    expect(directive(csp, 'connect-src')).toEqual([
+      "'self'",
+      'https://nmqdajkipbsihuqeyrmm.supabase.co',
+      'https://va.vercel-scripts.com',
+      'https://vitals.vercel-insights.com',
+    ]);
     expect(directive(csp, 'frame-src')).toEqual(['https://challenges.cloudflare.com', 'https://www.youtube-nocookie.com']);
     // No wildcard or blanket https: sources anywhere.
     for (const source of csp.split(/[\s;]+/)) {

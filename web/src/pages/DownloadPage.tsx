@@ -13,6 +13,7 @@ import { Footer } from '../components/Footer';
 import { PhonePreview } from '../components/PhonePreview';
 import { DemoVideoSection } from '../components/DemoVideoSection';
 import { APK_DOWNLOAD_PATH, APK_RELEASE, APP_SCREENS } from '../config';
+import { trackApkDownload } from '../lib/analytics';
 
 export default function DownloadPage() {
   return (
@@ -37,6 +38,7 @@ export default function DownloadPage() {
               className="button"
               href={APK_DOWNLOAD_PATH}
               download="TapPay.apk"
+              onClick={() => trackApkDownload('download-page')}
             >
               <Download size={18} /> Download TapPay.apk <ArrowDown size={17} />
             </a>

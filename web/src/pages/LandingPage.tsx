@@ -18,6 +18,7 @@ import { DemoVideoSection } from '../components/DemoVideoSection';
 import { HeroExperience } from '../components/HeroExperience';
 import { useSiteMotion } from '../hooks/useSiteMotion';
 import { APP_SCREENS, APK_RELEASE, PROGRAM_URL } from '../config';
+import { trackApkDownload } from '../lib/analytics';
 
 const questions = [
   [
@@ -220,7 +221,11 @@ export default function LandingPage() {
           <span className="eyebrow">A LITTLE LESS BETWEEN YOU AND PAID.</span>
           <h2>Good to go?</h2>
           <div>
-            <Link className="button" to="/download">
+            <Link
+              className="button"
+              to="/download"
+              onClick={() => trackApkDownload('landing-cta')}
+            >
               Get TapPay <ArrowUpRight size={18} />
             </Link>
             <Link className="text-link" to="/docs">
